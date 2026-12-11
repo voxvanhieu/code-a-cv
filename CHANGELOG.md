@@ -17,6 +17,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `cac theme use NAME` switches the project to a theme after checking it can be found, keeping the other settings. `theme install --local` now installs into the project root's `.cac/themes` from any sub-folder.
 - CV folders: a section can live in its own file named for its id (`experience.md`), placed with a `{{experience}}` line in the main CV or appended after its sections. A sub-folder is a variant that replaces, adds, or (with `drop`, `order` and `tags` in its front matter) removes and reorders sections, and changes the header through its own `cv.md`; variants nest. `cac build backend` builds one, `cac build --all` builds the CV and every variant (`dist/cv-backend.pdf`), `cac check backend` checks one, and `cac variants` lists them. Errors name the file and line they come from.
 - `cac split [SECTION]...` moves sections written in the CV into their own files and leaves `{{id}}` lines in their place, checking the CV reads the same afterwards.
+- `cac dev` builds, then rebuilds whenever a project file changes, with the same options as `cac build`.
+- `cac doctor` checks the settings, the CV, every variant and the theme, printing `ok`, `warn` or `fail` for each with what to do.
+- `cac get KEY` and `cac set KEY VALUE` (or `--unset`) read and change `.cac/settings.json` by dotted key, checking the settings before writing them.
 
 - Build and smoke-test the Apple Silicon CI jobs on macOS 15 because the macOS 14 hosted runners were retired.
 - Drop macOS Intel support; releases and CI now target Apple Silicon (`aarch64-apple-darwin`) only. Existing Intel Mac installs keep working through already-published 0.3.0 artifacts.

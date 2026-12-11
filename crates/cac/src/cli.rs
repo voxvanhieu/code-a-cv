@@ -1,7 +1,9 @@
 use cac_io::InputFormat;
 use clap::{ArgAction, Parser, Subcommand, ValueEnum};
 
-use crate::commands::{build, check, convert, fmt, init, schema, split, theme, variants};
+use crate::commands::{
+    build, check, convert, dev, doctor, fmt, init, schema, settings, split, theme, variants,
+};
 use crate::error::Result;
 
 #[derive(Parser)]
@@ -33,12 +35,20 @@ enum Command {
     New(init::Args),
     #[command(about = build::ABOUT, after_help = build::AFTER_HELP)]
     Build(build::Args),
+    #[command(about = dev::ABOUT, after_help = dev::AFTER_HELP)]
+    Dev(dev::DevArgs),
     #[command(about = check::ABOUT, after_help = check::AFTER_HELP)]
     Check(check::Args),
+    #[command(about = doctor::ABOUT, after_help = doctor::AFTER_HELP)]
+    Doctor(doctor::Args),
     #[command(about = convert::ABOUT, after_help = convert::AFTER_HELP)]
     Convert(convert::Args),
     #[command(about = fmt::ABOUT, after_help = fmt::AFTER_HELP)]
     Fmt(fmt::Args),
+    #[command(about = settings::GET_ABOUT, after_help = settings::GET_AFTER_HELP)]
+    Get(settings::GetArgs),
+    #[command(about = settings::SET_ABOUT, after_help = settings::SET_AFTER_HELP)]
+    Set(settings::SetArgs),
     #[command(about = schema::ABOUT, after_help = schema::AFTER_HELP)]
     Schema,
     #[command(about = split::ABOUT, after_help = split::AFTER_HELP)]
@@ -54,9 +64,13 @@ impl Cli {
         match self.command {
             Command::New(args) => init::run(args),
             Command::Build(args) => build::run(args),
+            Command::Dev(args) => dev::run(args),
             Command::Check(args) => check::run(args),
+            Command::Doctor(args) => doctor::run(args),
             Command::Convert(args) => convert::run(args),
             Command::Fmt(args) => fmt::run(args),
+            Command::Get(args) => settings::get(args),
+            Command::Set(args) => settings::set(args),
             Command::Schema => schema::run(),
             Command::Split(args) => split::run(args),
             Command::Theme(args) => theme::run(args),

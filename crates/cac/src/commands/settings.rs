@@ -1,0 +1,161 @@
+//! `cac get` and `cac set`: read and change `.cac/settings.json` by key.
+
+use std::fs;
+use std::path::Path;
+
+use clap::Args as ClapArgs;
+use serde_json::{Map, Value};
+
+use crate::error::{Error, Result};
+use crate::project::Project;
+use crate::source::{display, print_result};
+
+pub const GET_ABOUT: &str = "Print a project setting";
+pub const GET_AFTER_HELP: &str = "Keys use dots for nested settings. Without a key, prints every setting.\n\nExamples:\n  cac get theme\n  cac get page.paper\n  cac get";
+pub const SET_ABOUT: &str = "Change a project setting";
+pub const SET_AFTER_HELP: &str = "Keys use dots for nested settings. VALUE is read as JSON when it is a number, true, false, a quoted string, a list or an object, and as text otherwise. The settings are checked before they are written.\n\nExamples:\n  cac set page.paper us-letter\n  cac set typography.font_size 10pt\n  cac set naming Ada_Lovelace\n  cac set naming --unset";
+
+#[derive(ClapArgs)]
+pub struct GetArgs {
+    #[arg(value_name = "KEY", help = "The setting, like theme or page.margin")]
+    key: Option<String>,
+}
+
+#[derive(ClapArgs)]
+pub struct SetArgs {
+    #[arg(value_name = "KEY", help = "The setting, like theme or page.margin")]
+    key: String,
+    #[arg(
+        value_name = "VALUE",
+        required_unless_present = "unset",
+        conflicts_with = "unset",
+        help = "The new value"
+    )]
+    value: Option<String>,
+    #[arg(long, help = "Remove the setting so its default applies")]
+    unset: bool,
+}
+
+pub fn get(args: GetArgs) -> Result<()> {
+    let project = Project::discover(Path::new("."))?;
+    let path = project.settings_file()?;
+    let Some(key) = args.key else {
+        print!("{}", fs::read_to_string(path)?);
+        return Ok(());
+    };
+    let settings = read(path)?;
+    let parts = parts(&key)?;
+    let mut value = &settings;
+    for part in &parts {
+        value = value.get(part.as_str()).ok_or_else(|| {
+            Error::Message(format!(
+                "`{key}` is not set in {}; its default applies",
+                display(path).display()
+            ))
+        })?;
+    }
+    match value {
+        Value::String(text) => println!("{text}"),
+        other => println!("{}", serde_json::to_string_pretty(other)?),
+    }
+    Ok(())
+}
+
+pub fn set(args: SetArgs) -> Result<()> {
+    let project = Project::discover(Path::new("."))?;
+    let path = project.settings_file()?.to_path_buf();
+    let mut settings = read(&path)?;
+    let parts = parts(&args.key)?;
+    let checked = match &args.value {
+        None => {
+            unset(&mut settings, &parts);
+            check(&args.key, settings)?
+        }
+        Some(raw) => {
+            let typed = typed_value(raw);
+            let text = Value::String(raw.clone());
+            let mut attempt = settings.clone();
+            insert(&mut attempt, &parts, typed.clone());
+            match check(&args.key, attempt) {
+                Ok(checked) => checked,
+                // `cac set naming 2024` means the text 2024.
+                Err(error) if typed != text && !raw.trim_start().starts_with(['"', '[', '{']) => {
+                    insert(&mut settings, &parts, text);
+                    check(&args.key, settings).map_err(|_| error)?
+                }
+                Err(error) => return Err(error),
+            }
+        }
+    };
+    let mut bytes = serde_json::to_vec_pretty(&checked)?;
+    bytes.push(b'\n');
+    fs::write(&path, bytes)?;
+    print_result("updated", &path);
+    Ok(())
+}
+
+fn read(path: &Path) -> Result<Value> {
+    let text = fs::read_to_string(path)?;
+    serde_json::from_str(&text)
+        .map_err(|error| Error::Message(format!("{}: {error}", display(path).display())))
+}
+
+fn parts(key: &str) -> Result<Vec<String>> {
+    let parts: Vec<String> = key.split('.').map(str::to_owned).collect();
+    if parts.iter().any(|part| part.trim().is_empty()) {
+        return Err(Error::Message(format!(
+            "`{key}` is not a setting key; write keys like theme or page.margin"
+        )));
+    }
+    Ok(parts)
+}
+
+fn typed_value(raw: &str) -> Value {
+    serde_json::from_str(raw).unwrap_or_else(|_| Value::String(raw.to_owned()))
+}
+
+fn insert(settings: &mut Value, parts: &[String], value: Value) {
+    let mut node = settings;
+    for part in &parts[..parts.len() - 1] {
+        if !node.is_object() {
+            *node = Value::Object(Map::new());
+        }
+        node = node
+            .as_object_mut()
+            .expect("an object")
+            .entry(part.clone())
+            .or_insert_with(|| Value::Object(Map::new()));
+    }
+    if !node.is_object() {
+        *node = Value::Object(Map::new());
+    }
+    node.as_object_mut()
+        .expect("an object")
+        .insert(parts[parts.len() - 1].clone(), value);
+}
+
+/// Remove a key, and any object it leaves empty.
+fn unset(settings: &mut Value, parts: &[String]) {
+    let Some(object) = settings.as_object_mut() else {
+        return;
+    };
+    if let [last] = parts {
+        object.remove(last);
+        return;
+    }
+    if let Some(child) = object.get_mut(&parts[0]) {
+        unset(child, &parts[1..]);
+        if child.as_object().is_some_and(Map::is_empty) {
+            object.remove(&parts[0]);
+        }
+    }
+}
+
+/// The settings as cac reads them, or why they would not be valid.
+fn check(key: &str, settings: Value) -> Result<cac_render::Settings> {
+    let parsed: cac_render::Settings = serde_json::from_value(settings)
+        .map_err(|error| Error::Message(format!("cannot set `{key}`: {error}")))?;
+    cac_render::Settings::validate(parsed.clone())
+        .map_err(|error| Error::Message(format!("cannot set `{key}`: {error}")))?;
+    Ok(parsed)
+}

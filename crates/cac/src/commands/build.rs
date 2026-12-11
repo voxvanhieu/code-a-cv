@@ -14,13 +14,13 @@ use crate::source::{is_stdio, print_result};
 pub const ABOUT: &str = "Validate and render a CV as PDF or HTML";
 pub const AFTER_HELP: &str = "Examples:\n  cac build\n  cac build backend\n  cac build --all --format pdf,html\n  cac build cv.yaml\n  cat cv.md | cac build -";
 
-#[derive(ClapArgs)]
+#[derive(ClapArgs, Clone)]
 pub struct Args {
     #[arg(
         value_name = "CV",
         help = "Build a variant folder (like backend or backend/senior) or a CV file; defaults to the project's CV (settings `root`, then cv.md); use - for stdin"
     )]
-    input: Option<PathBuf>,
+    pub(crate) input: Option<PathBuf>,
     #[arg(
         long,
         conflicts_with = "input",
@@ -49,13 +49,13 @@ pub struct Args {
         value_name = "DIR",
         help = "Write artifacts to DIR (default: dist/ in the project), replacing existing artifacts; use - to write one format to stdout"
     )]
-    output: Option<PathBuf>,
+    pub(crate) output: Option<PathBuf>,
     #[arg(
         long,
         value_name = "FILE",
         help = "Read rendering settings from FILE; defaults to the project's .cac/settings.json"
     )]
-    settings: Option<PathBuf>,
+    pub(crate) settings: Option<PathBuf>,
     #[arg(
         long,
         value_name = "TAGS",

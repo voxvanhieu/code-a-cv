@@ -5,9 +5,13 @@ Usage: cac <COMMAND>
 Commands:
   new       Start a CV project: a short starter CV and .cac/settings.json [alias: init]
   build     Validate and render a CV as PDF or HTML
+  dev       Build the CV, then build it again whenever a project file changes
   check     Check CV content
+  doctor    Check that the project, its CV, its variants and its theme are ready to build
   convert   Convert a CV to another source format
   fmt       Format a CV in its existing source format
+  get       Print a project setting
+  set       Change a project setting
   schema    Refresh the settings JSON Schema and validate .cac/settings.json
   split     Move sections of the CV into their own files
   theme     Find, install, and manage themes

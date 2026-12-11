@@ -1,0 +1,23 @@
+Build the CV, then build it again whenever a project file changes
+
+Usage: cac dev [OPTIONS] [CV]
+
+Arguments:
+  [CV]  Build a variant folder (like backend or backend/senior) or a CV file; defaults to the project's CV (settings `root`, then cv.md); use - for stdin
+
+Options:
+      --all                    Build the CV and every variant in its folder
+      --input-format <FORMAT>  Set the input format; stdin defaults to markdown [possible values: markdown, yaml, json, toml, jsonresume]
+  -f, --format <FORMAT>        Build one or more output formats [default: pdf] [possible values: pdf, html]
+  -o, --output <DIR>           Write artifacts to DIR (default: dist/ in the project), replacing existing artifacts; use - to write one format to stdout
+      --settings <FILE>        Read rendering settings from FILE; defaults to the project's .cac/settings.json
+      --tags <TAGS>            Keep shared content plus everything tagged with any of TAGS, drop the rest, and add the tags to the artifact name
+      --only-tagged            With --tags: keep only content explicitly tagged for the variant, dropping shared sections and entries
+  -h, --help                   Print help
+
+Takes the same options as `cac build`. Watches the CV, its section files and variants, the settings and the project's themes. Press Ctrl-C to stop.
+
+Examples:
+  cac dev
+  cac dev backend --format pdf,html
+  cac dev --all

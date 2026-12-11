@@ -35,6 +35,8 @@ See [checking and formatting](checking-and-formatting.md) for output and exit st
 | Inspect parsed data and check content | [Checking and formatting](checking-and-formatting.md#check-content) |
 | Format a source file or enforce its formatting | [Formatting source files](checking-and-formatting.md#format-source-files) |
 | Export PDF/HTML and configure output | [Building and settings](building.md) |
+| Rebuild on every change, or change a setting from the command line | [Building and settings](building.md#rebuild-while-you-edit) |
+| Find what stops a project from building | `cac doctor`, in [checking and formatting](checking-and-formatting.md#check-the-project) |
 | Convert Markdown, JSON, YAML, TOML, and JSON Resume | [Format conversion](conversion.md) |
 | Select an installed or downloaded theme | [Using themes](themes.md) |
 | Build your first theme in ten minutes | [Your first theme](your-first-theme.md) |

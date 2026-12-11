@@ -20,6 +20,13 @@ every variant. See [CV folders and variants](cv-folders.md). Output defaults to 
 existing artifacts with the same names are replaced. HTML uses the HTML renderer;
 Typst theme layouts and PDF typography settings apply to PDF output.
 
+## Rebuild while you edit
+
+`cac dev` builds once, then again whenever a file in the project changes:
+the CV, its section files and variants, the settings, or a project theme. It
+takes the same options as `cac build` (`cac dev backend --format pdf,html`).
+Press Ctrl-C to stop.
+
 ## Project settings
 
 Settings live in `.cac/settings.json`. `cac new` creates it. For example:
@@ -38,6 +45,16 @@ Settings live in `.cac/settings.json`. `cac new` creates it. For example:
 `root` selects the input; `naming` selects the artifact basename. This example
 produces `dist/Ada_Lovelace_Engineering.pdf`. Without `naming`, the source
 filename supplies the basename.
+
+`cac get` and `cac set` read and change one setting by key, with dots for
+nested settings. `cac set` checks the result before writing it:
+
+```sh
+cac get theme
+cac set page.paper us-letter
+cac set typography.font_size 10pt
+cac set naming --unset
+```
 
 `cac new` and `cac build` refresh `.cac/settings.schema.json` for editor
 completion and validation. Use that schema to explore supported settings.

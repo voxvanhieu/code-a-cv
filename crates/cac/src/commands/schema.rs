@@ -64,7 +64,7 @@ pub fn sync_and_report_to_stderr(project: &Path) -> Result<()> {
     Ok(())
 }
 
-fn schema_bytes() -> Result<Vec<u8>> {
+pub(crate) fn schema_bytes() -> Result<Vec<u8>> {
     let mut bytes = serde_json::to_vec_pretty(&cac_render::settings_schema())?;
     bytes.push(b'\n');
     Ok(bytes)

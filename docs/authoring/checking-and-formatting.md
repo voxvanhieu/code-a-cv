@@ -26,6 +26,22 @@ Standard output carries only the `--explain` JSON and a final `PASS` or `FAIL`,
 so scripts can read the result without parsing the diagnostics. `FAIL` exits
 with status 1.
 
+## Check the project
+
+`cac doctor` looks at everything a build needs and prints one line for each
+part: the settings, the CV, every variant, and the theme. Lines start with
+`ok`, `warn` or `fail`, and a failing line says what to do. The command ends
+with `PASS` or `FAIL` and exits non-zero on `FAIL`.
+
+```text
+ok    cac 0.5.0
+ok    settings: .cac/settings.json
+ok    CV: cv.md, 4 sections
+ok    variants: backend, backend/senior
+ok    theme: classic (embedded)
+PASS
+```
+
 ## Format source files
 
 ```sh

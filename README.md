@@ -83,6 +83,9 @@ for authoring, settings, and output options.
 | Check content              | `cac check`                   | [Content checks](docs/authoring/checking-and-formatting.md#check-content)                |
 | Format the source in place | `cac fmt`                     | [Formatting](docs/authoring/checking-and-formatting.md#format-source-files) |
 | Render PDF or HTML         | `cac build`                   | [Building and settings](docs/authoring/building.md)                                      |
+| Rebuild on every change    | `cac dev`                     | [Building and settings](docs/authoring/building.md#rebuild-while-you-edit)               |
+| Change a setting           | `cac set page.paper a4`       | [Building and settings](docs/authoring/building.md#project-settings)                     |
+| Find what stops a build    | `cac doctor`                  | [Checking the project](docs/authoring/checking-and-formatting.md#check-the-project)      |
 | Build a version of the CV  | `cac build backend`           | [CV folders and variants](docs/authoring/cv-folders.md)                                  |
 | Convert source formats     | `cac convert cv.md --to json` | [Conversion](docs/authoring/conversion.md)                                               |
 
@@ -109,7 +112,7 @@ See the [development guide](docs/development/README.md) for setup, architecture,
 ## Roadmap
 
 - [ ] More themes
-- [ ] Rebuild automatically when files change
+- [x] Rebuild automatically when files change
 - [x] Create job-specific CV versions as variant folders
 - [ ] Fit a CV to a page limit
 - [ ] Check the rendered PDF for missing content
