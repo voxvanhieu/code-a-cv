@@ -275,10 +275,11 @@ fn theme_project_restricts_install_and_selected_removal() {
 }
 
 #[test]
-fn version_uses_lowercase_short_option() {
+fn version_uses_the_conventional_short_option() {
     let expected = format!("cac {}\n", env!("CARGO_PKG_VERSION"));
 
-    for option in ["-v", "--version"] {
+    // -v is a hidden alias kept for one release.
+    for option in ["-V", "--version", "-v"] {
         Command::cargo_bin("cac")
             .unwrap()
             .arg(option)
@@ -287,13 +288,6 @@ fn version_uses_lowercase_short_option() {
             .stdout(expected.clone())
             .stderr("");
     }
-
-    Command::cargo_bin("cac")
-        .unwrap()
-        .arg("-V")
-        .assert()
-        .code(2)
-        .stderr(predicates::str::contains("unexpected argument '-V'"));
 }
 
 #[test]

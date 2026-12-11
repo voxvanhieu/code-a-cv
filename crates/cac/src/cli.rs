@@ -13,7 +13,15 @@ use crate::error::Result;
     after_help = "Homepage: https://github.com/voxvanhieu/code-a-cv\nReport bugs: https://github.com/voxvanhieu/code-a-cv/issues"
 )]
 pub struct Cli {
-    #[arg(short = 'v', long = "version", action = ArgAction::Version, help = "Print version")]
+    // -V is the conventional short flag; -v stays as a hidden alias for
+    // one release so existing scripts keep working.
+    #[arg(
+        short = 'V',
+        long = "version",
+        short_alias = 'v',
+        action = ArgAction::Version,
+        help = "Print version"
+    )]
     version: Option<bool>,
     #[command(subcommand)]
     command: Command,
