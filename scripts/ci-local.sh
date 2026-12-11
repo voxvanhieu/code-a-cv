@@ -75,7 +75,9 @@ if [[ "${quick}" != "true" ]]; then
   if [[ -d node_modules ]]; then
     step "formatter fixed point" bash scripts/tests/test_formatter_fixed_point.sh
   else
-    echo "skip  formatter fixed point: run \`npm ci\` once to install its pinned tools"
+    step "formatter fixed point (cac fmt only)" \
+      env CAC_FMT_ONLY=1 bash scripts/tests/test_formatter_fixed_point.sh
+    echo "note  Prettier and markdownlint skipped: run \`npm ci\` once to install their pinned versions"
   fi
 fi
 

@@ -39,6 +39,12 @@ for example in "${EXAMPLES[@]}"; do
   "${CACC[@]}" fmt --dry-run "${md_file}"
 done
 
+# CAC_FMT_ONLY=1 stops here, for machines without the Node tools.
+if [[ "${CAC_FMT_ONLY:-}" = "1" ]]; then
+  echo "PASS cac fmt fixed point (Prettier and markdownlint skipped)"
+  exit 0
+fi
+
 # The versions are installed by `npm ci` from the lockfile; --no-install
 # refuses to reach the network or resolve anything else.
 npx --no-install prettier@3.6.2 --check \

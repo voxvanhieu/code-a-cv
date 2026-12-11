@@ -165,7 +165,7 @@ It mirrors the Linux jobs in `.github/workflows/ci.yaml`:
 | Release resolution | `bash scripts/tests/test_release_resolution.sh` |
 | Tests | `cargo test --workspace --all-features --locked` |
 | Lint | `cargo clippy --workspace --all-features --all-targets --locked -- -D warnings` |
-| Formatter fixed point | `bash scripts/tests/test_formatter_fixed_point.sh`, after `npm ci` |
+| Formatter fixed point | `bash scripts/tests/test_formatter_fixed_point.sh`; without `npm ci`, only its `cac fmt` part runs (`CAC_FMT_ONLY=1`) |
 
 Pass `--base BRANCH` when the pull request goes into a branch other than `main`, and `--quick` to skip the release-resolution and formatter scripts while you iterate. To lint for another platform too, set `CAC_CI_TARGETS="x86_64-pc-windows-msvc"`; that needs `rustup target add` for the target and a C toolchain for it, because some dependencies compile C. The Windows and macOS jobs otherwise run only in CI, so write tests that build paths with `Path::join` and compare them with `/` and `\` folded together.
 
