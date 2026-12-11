@@ -133,7 +133,9 @@ pub fn start_for(input: Option<&Path>) -> PathBuf {
 /// Walk up from `start` to the nearest folder with `.cac/settings.json`.
 /// The answer keeps `start`'s spelling (`..`-joined) so it stays relative.
 fn find_root(start: &Path) -> Result<Option<PathBuf>> {
-    let absolute = std::path::absolute(start)?;
+    // `absolute` keeps `..`, whose lexical ancestors would include the
+    // folder `start` climbs out of; cancel them first.
+    let absolute = tidy(&std::path::absolute(start)?);
     let mut relative = start.to_path_buf();
     for directory in absolute.ancestors() {
         if directory.join(SETTINGS).is_file() {

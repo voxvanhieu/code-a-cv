@@ -323,3 +323,15 @@ fn a_variant_locale_sets_how_its_dates_read() {
         assert!(html.contains(&format!("– {present}")), "{page}");
     }
 }
+
+#[test]
+fn a_cv_outside_the_project_is_checked_without_it() {
+    let directory = tempdir().unwrap();
+    let project = directory.path().join("project");
+    fs::create_dir_all(&project).unwrap();
+    run(&project, &["new"]);
+    write(directory.path(), "elsewhere/cv.md", "# Ada Lovelace\n");
+
+    let cv = explain(&project, &["../elsewhere/cv.md"]);
+    assert_eq!(cv["profile"]["name"], "Ada Lovelace");
+}
