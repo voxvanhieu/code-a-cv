@@ -36,44 +36,10 @@ jobs:
         shell: bash
         run: |
           if [[ "${EVENT_NAME}" != "pull_request" ]]; then
-            code=true
+            echo "code=true" >> "${GITHUB_OUTPUT}"
           else
-            mapfile -d '' changed_paths < <(
-              git diff --name-only --no-renames -z "${BASE_SHA}" "${HEAD_SHA}"
-            )
-
-            code=false
-            themes_changed=false
-            themes_only=true
-
-            for path in "${changed_paths[@]}"; do
-              if [[ "${path}" = themes/* ]]; then
-                themes_changed=true
-              else
-                themes_only=false
-              fi
-
-              case "${path}" in
-                Cargo.lock | Cargo.toml | dist-workspace.toml | CHANGELOG.md | \
-                  crates/* | themes/* | docs/examples/customized-layout/* | scripts/* | .cargo/* | .github/workflows/* | rust-toolchain* | \
-                  docs/examples/** | package.json | package-lock.json | .markdownlint.jsonc)
-                  code=true
-                  ;;
-              esac
-            done
-
-            if [[ "${themes_changed}" = "true" && "${themes_only}" != "true" ]]; then
-              echo "Theme changes must not include files outside themes/." >&2
-              exit 1
-            fi
-            if [[ "${themes_changed}" = "true" ]]; then
-              echo "Theme-only contribution accepted. Theme validation runs in workspace tests."
-            else
-              echo "No theme contribution in this PR."
-            fi
+            bash scripts/check-theme-contribution.sh "${BASE_SHA}" "${HEAD_SHA}" >> "${GITHUB_OUTPUT}"
           fi
-
-          echo "code=${code}" >> "${GITHUB_OUTPUT}"
 
   quality:
     name: Format, test, and lint
