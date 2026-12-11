@@ -212,10 +212,19 @@ pub fn render_html_with(
 }
 
 /// The typed details a kind carries beyond its heading, in the order the
-/// PDF view lists them as metadata: a language's level, a reference's role,
-/// email, phone, and note. Every value is escaped here.
+/// PDF view lists them as metadata: an education's score, a language's
+/// level, a reference's role, email, phone, and note. Every value is escaped here.
 fn render_kind_details(kind: &EntryKind, output: &mut String) {
     match kind {
+        EntryKind::Education(value) => {
+            if let Some(score) = value.score.as_deref().filter(|score| !score.is_empty()) {
+                let _ = write!(
+                    output,
+                    "<div class=\"score\">{}</div>",
+                    html_escape::encode_text(score)
+                );
+            }
+        }
         EntryKind::Language(value) => {
             if let Some(proficiency) = &value.proficiency {
                 let _ = write!(

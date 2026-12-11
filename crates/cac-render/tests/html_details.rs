@@ -60,3 +60,23 @@ fn the_headline_renders_under_the_name() {
     let html = render_html_for_sheet(&without, &cac_render::defaults());
     assert!(!html.contains("class=\"headline\""), "no headline, no row");
 }
+
+#[test]
+fn the_education_score_renders() {
+    let cv: cac_core::CvDocument = serde_json::from_str(
+        r#"{"profile":{"name":"Ada"},"sections":[{"id":"education","title":"Education","kind":"education","entries":[{"type":"education","qualification":"BSc Mathematics","institution":"University of London","score":"3.9 GPA"}]}]}"#,
+    )
+    .unwrap();
+    let html = render_html_for_sheet(&cv, &cac_render::defaults());
+    assert!(
+        html.contains("<div class=\"score\">3.9 GPA</div>"),
+        "{html}"
+    );
+    let view = cac_render::test_render_view(&cv);
+    let metadata = &view["sections"][0]["entries"][0]["metadata"];
+    assert_eq!(
+        metadata[0]["role"], "score",
+        "the PDF view carries the score"
+    );
+    assert_eq!(metadata[0]["body"][0]["text"], "3.9 GPA");
+}
