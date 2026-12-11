@@ -1697,3 +1697,43 @@ fn a_missing_cv_names_the_file_and_suggests_init_without_side_effects() {
         "a failed command leaves the folder empty"
     );
 }
+
+#[test]
+fn build_dash_output_writes_one_format_to_stdout() {
+    let directory = tempdir().unwrap();
+    fs::write(directory.path().join("cv.md"), CLEAN_MARKDOWN).unwrap();
+    fs::write(directory.path().join("settings.json"), CLASSIC_SETTINGS).unwrap();
+    let output = Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .args(["build", "--format", "html", "-o", "-"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    assert!(
+        String::from_utf8(output)
+            .unwrap()
+            .starts_with("<!doctype html>")
+    );
+    let output = Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .args(["build", "-o", "-"])
+        .assert()
+        .success()
+        .stderr(predicates::str::contains("THEME classic"))
+        .get_output()
+        .stdout
+        .clone();
+    assert!(output.starts_with(b"%PDF-"));
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .args(["build", "--format", "pdf,html", "-o", "-"])
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains("one format"));
+    assert!(!directory.path().join("-").exists());
+}

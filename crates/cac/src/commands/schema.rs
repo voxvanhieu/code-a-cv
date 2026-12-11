@@ -50,6 +50,18 @@ pub fn sync_and_report(project: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Like [`sync_and_report`], with the status line on stderr for commands
+/// whose stdout carries a document.
+pub fn sync_and_report_to_stderr(project: &Path) -> Result<()> {
+    let (path, status) = sync(project)?;
+    match status {
+        SyncStatus::Created => eprintln!("CREATED {}", path.display()),
+        SyncStatus::Updated => eprintln!("UPDATED {}", path.display()),
+        SyncStatus::Unchanged => {}
+    }
+    Ok(())
+}
+
 fn schema_bytes() -> Result<Vec<u8>> {
     let mut bytes = serde_json::to_vec_pretty(&cac_render::settings_schema())?;
     bytes.push(b'\n');

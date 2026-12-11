@@ -1,4 +1,5 @@
 use std::fs;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use clap::{Args as ClapArgs, ValueEnum};
@@ -40,7 +41,7 @@ pub struct Args {
         long,
         value_name = "DIR",
         default_value = "offering",
-        help = "Write artifacts to DIR, replacing existing artifacts"
+        help = "Write artifacts to DIR, replacing existing artifacts; use - to write one format to stdout"
     )]
     output: PathBuf,
     #[arg(
@@ -70,6 +71,13 @@ enum OutputFormat {
 }
 
 pub fn run(args: Args) -> Result<()> {
+    let to_stdout = is_stdio(&args.output);
+    if to_stdout && args.formats.len() != 1 {
+        return Err(crate::error::Error::Message(
+            "`-o -` writes one format to standard output; choose it with --format pdf or --format html"
+                .into(),
+        ));
+    }
     let current_directory = std::env::current_dir()?;
     let settings_path = args.settings.or_else(|| {
         let directory = args
@@ -108,7 +116,11 @@ pub fn run(args: Args) -> Result<()> {
     let cv = read_cv(&input, args.input_format)?;
     // Only once there is a CV to build: a mistyped command in an empty
     // folder must not leave a .cac directory behind.
-    schema::sync_and_report(&schema_project)?;
+    if to_stdout {
+        schema::sync_and_report_to_stderr(&schema_project)?;
+    } else {
+        schema::sync_and_report(&schema_project)?;
+    }
     let mut stem = settings
         .naming
         .as_deref()
@@ -152,7 +164,7 @@ pub fn run(args: Args) -> Result<()> {
         }
         .ok_or(crate::error::Error::NoTagMatches(listed))?;
         let variant = tags.iter().cloned().collect::<Vec<_>>().join("_");
-        println!("VARIANT {variant}");
+        status(to_stdout, &format!("VARIANT {variant}"));
         stem = format!("{stem}-{variant}");
         kept
     };
@@ -164,6 +176,27 @@ pub fn run(args: Args) -> Result<()> {
         user_dir: user_cac_directory(),
         settings,
     };
+    if to_stdout {
+        // Standard output carries only the document; status goes to stderr.
+        let format = args.formats[0];
+        let bytes = match format {
+            OutputFormat::Pdf => {
+                let rendered = cac_render::render_pdf_with_options(&cv, &render_options)?;
+                status(
+                    true,
+                    &format!("THEME {} ({})", rendered.theme, rendered.theme_source),
+                );
+                rendered.bytes
+            }
+            OutputFormat::Html => {
+                cac_render::render_html_for_sheet(&cv, &resolved_style).into_bytes()
+            }
+        };
+        let mut stdout = std::io::stdout().lock();
+        stdout.write_all(&bytes)?;
+        stdout.flush()?;
+        return Ok(());
+    }
     fs::create_dir_all(&args.output)?;
     for format in args.formats {
         let path = match format {
@@ -186,6 +219,16 @@ pub fn run(args: Args) -> Result<()> {
         print_result("built", &path);
     }
     Ok(())
+}
+
+/// A status line: on stdout normally, on stderr when stdout carries the
+/// document itself.
+fn status(to_stderr: bool, line: &str) {
+    if to_stderr {
+        eprintln!("{line}");
+    } else {
+        println!("{line}");
+    }
 }
 
 /// Normalize one `--tags` value: trimmed, lowercased; underscores fold to
