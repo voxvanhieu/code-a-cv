@@ -117,7 +117,7 @@ pub enum SettingsError {
     #[error("invalid `typography.heading_font` value; expected a non-empty font family")]
     HeadingFont,
     #[error(
-        "invalid `style.accent_color` value `{0}`; expected a six-digit hex color such as `#1f4e79`"
+        "invalid `style.accent_color` value `{0}`; expected a hex color such as `#1f4e79` or `#abc`, or a color token"
     )]
     AccentColor(String),
     #[error("invalid `{field}` value `{value}`; expected one of: {expected}")]

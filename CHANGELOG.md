@@ -32,6 +32,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Themes and layout
 
+- Accept short (`#abc`) and alpha (`#1f4e79cc`) hex colors anywhere a color is allowed; a malformed hex value is reported as an invalid color instead of an unknown token.
 - Add layout hooks for Typst themes: a theme may export `layout` (document, header, section, entry) instead of the twelve late-bound components, with the classic family shipped as the default and the section→entry hop as the only dynamic dispatch. The 0.3 component dictionary keeps working through an adapter for one release.
 - Ship built-in layout families: `classic`, `table`, `compact`, `sidebar` (two-column regions, numbered headings, language listings), and `form` (fixed grid with requirements and rejection of unsupported sections by name). A project theme selects one with `layout: (family: "...")`.
 - Add the photo slot: `Photo:` in a CV renders in the sidebar family as a circular-cropped image. Project-relative files resolve through a jailed lookup in the render world that refuses anything escaping the project root.

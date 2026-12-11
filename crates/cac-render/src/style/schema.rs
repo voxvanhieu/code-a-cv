@@ -75,8 +75,9 @@ pub(super) fn heading_into_slot(section: SectionHeadingSlot) -> HeadingSlot {
     }
 }
 
-/// A color as the author writes it: hex (`"#1f4e79"`) or a token name
-/// (`"text"`, `"muted"`, `"accent"`, `"rule"`).
+/// A color as the author writes it: hex (`"#1f4e79"`, `"#abc"`, or with
+/// alpha `"#1f4e79cc"`) or a token name (`"text"`, `"muted"`, `"accent"`,
+/// `"rule"`).
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct ColorSpec(pub String);
 
@@ -86,17 +87,21 @@ impl ColorSpec {
         (!self.0.starts_with('#')).then_some(self.0.as_str())
     }
 
-    /// The concrete hex value, when the spec is one.
-    pub fn as_hex(&self) -> Option<&str> {
-        is_hex_color(&self.0).then_some(self.0.as_str())
+    /// The concrete hex value, when the spec is one, in the long form
+    /// (`#rgb` becomes `#rrggbb`, `#rgba` becomes `#rrggbbaa`).
+    pub fn as_hex(&self) -> Option<String> {
+        normalize_hex_color(&self.0)
     }
 
     /// Resolve against the sheet's color tokens.
     pub fn resolve(&self, colors: &ColorSpecs) -> Result<String, StyleContractError> {
-        match self.as_hex() {
-            Some(hex) => Ok(hex.to_string()),
-            None => colors.lookup(self.as_name().unwrap_or(&self.0)),
+        if let Some(hex) = self.as_hex() {
+            return Ok(hex);
         }
+        if self.0.starts_with('#') {
+            return Err(StyleContractError::InvalidColor(self.0.clone()));
+        }
+        colors.lookup(&self.0)
     }
 }
 
@@ -106,8 +111,12 @@ pub enum StyleContractError {
         "invalid length `{0}`; expected a positive number with a unit (pt, mm, cm, in, em, rem, %)"
     )]
     Length(String),
-    #[error("unknown color token `{0}`; known tokens are text, muted, accent, rule")]
+    #[error(
+        "unknown color token `{0}`; use a token (text, muted, accent, rule) or a hex color (#rgb, #rrggbb, #rrggbbaa)"
+    )]
     UnknownColorToken(String),
+    #[error("invalid color `{0}`; use #rgb, #rgba, #rrggbb or #rrggbbaa")]
+    InvalidColor(String),
 }
 
 // ---------------------------------------------------------------------------
@@ -601,10 +610,23 @@ pub fn parse_length(text: &str) -> Option<Length> {
     })
 }
 
-fn is_hex_color(text: &str) -> bool {
-    text.len() == 7
-        && text.starts_with('#')
-        && text.bytes().skip(1).all(|byte| byte.is_ascii_hexdigit())
+/// A hex color in the long form, or `None` when `text` is not one. Short
+/// forms expand so both renderers and the gray-detection in the Typst
+/// bridge see six or eight digits.
+fn normalize_hex_color(text: &str) -> Option<String> {
+    let digits = text.strip_prefix('#')?;
+    if !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return None;
+    }
+    match digits.len() {
+        6 | 8 => Some(text.to_owned()),
+        3 | 4 => Some(digits.chars().fold(String::from("#"), |mut long, digit| {
+            long.push(digit);
+            long.push(digit);
+            long
+        })),
+        _ => None,
+    }
 }
 
 /// The fully merged sheet both renderers read. Every value is concrete.

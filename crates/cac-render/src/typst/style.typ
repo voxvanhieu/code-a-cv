@@ -19,6 +19,10 @@
     return hex
   }
   let digits = hex.slice(1)
+  // Short (#rgb) and alpha (#rrggbbaa) spellings go straight to rgb().
+  if digits.len() != 6 {
+    return rgb(hex)
+  }
   let channel = slice => int(slice, base: 16)
   let red = channel(digits.slice(0, 2))
   let green = channel(digits.slice(2, 4))

@@ -140,7 +140,8 @@ fn style_overrides_parse_the_reviewed_vocabulary() {
             .accent
             .as_ref()
             .unwrap()
-            .as_hex(),
+            .as_hex()
+            .as_deref(),
         Some("#1f4e79")
     );
     assert_eq!(
@@ -209,7 +210,8 @@ fn theme_manifest_parses_the_classic_blue_example() {
             .accent
             .as_ref()
             .unwrap()
-            .as_hex(),
+            .as_hex()
+            .as_deref(),
         Some("#1f4e79")
     );
     assert_eq!(
@@ -421,4 +423,44 @@ fn style_keys_reference_matches_the_schema() {
             }
         }
     }
+}
+
+#[test]
+fn short_and_alpha_hex_colors_resolve_to_the_long_form() {
+    use super::schema::ColorSpec;
+    assert_eq!(
+        ColorSpec("#abc".into()).as_hex().as_deref(),
+        Some("#aabbcc")
+    );
+    assert_eq!(
+        ColorSpec("#abcd".into()).as_hex().as_deref(),
+        Some("#aabbccdd")
+    );
+    assert_eq!(
+        ColorSpec("#336699cc".into()).as_hex().as_deref(),
+        Some("#336699cc")
+    );
+    assert_eq!(ColorSpec("#12345".into()).as_hex(), None);
+    assert_eq!(ColorSpec("#xyz".into()).as_hex(), None);
+}
+
+#[test]
+fn a_malformed_hex_color_is_an_invalid_color_not_an_unknown_token() {
+    use super::schema::{ColorSpec, ColorSpecs};
+    let palette = ColorSpecs {
+        text: "#000000".into(),
+        muted: "#666666".into(),
+        accent: "#1f4e79".into(),
+        rule: "#1f4e79".into(),
+    };
+    let error = ColorSpec("#xyz".into()).resolve(&palette).unwrap_err();
+    assert!(
+        error.to_string().starts_with("invalid color `#xyz`"),
+        "{error}"
+    );
+    let error = ColorSpec("brand".into()).resolve(&palette).unwrap_err();
+    assert!(
+        error.to_string().contains("unknown color token `brand`"),
+        "{error}"
+    );
 }
