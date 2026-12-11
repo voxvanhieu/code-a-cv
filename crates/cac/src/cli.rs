@@ -99,3 +99,7 @@ impl From<CvFormat> for InputFormat {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/cli.rs"]
+mod tests;
