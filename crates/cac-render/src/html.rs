@@ -155,6 +155,7 @@ pub fn render_html_with(
                     html_escape::encode_text(location)
                 );
             }
+            render_kind_details(&entry.kind, &mut output);
             let url = match &entry.kind {
                 EntryKind::Project(value) => value.url.as_ref(),
                 EntryKind::Publication(value) => value.url.as_ref(),
@@ -195,6 +196,46 @@ pub fn render_html_with(
     }
     output.push_str("</body></html>");
     output
+}
+
+/// The typed details a kind carries beyond its heading, in the order the
+/// PDF view lists them as metadata: a language's level, a reference's role,
+/// email, phone, and note. Every value is escaped here.
+fn render_kind_details(kind: &EntryKind, output: &mut String) {
+    match kind {
+        EntryKind::Language(value) => {
+            if let Some(proficiency) = &value.proficiency {
+                let _ = write!(
+                    output,
+                    "<div class=\"proficiency\">{}</div>",
+                    html_escape::encode_text(&proficiency.to_string())
+                );
+            }
+        }
+        EntryKind::Reference(value) => {
+            let detail = |class: &str, text: &Option<String>, output: &mut String| {
+                if let Some(text) = text.as_deref().filter(|text| !text.is_empty()) {
+                    let _ = write!(
+                        output,
+                        "<div class=\"{class}\">{}</div>",
+                        html_escape::encode_text(text)
+                    );
+                }
+            };
+            detail("reference-role", &value.role, output);
+            if let Some(email) = value.email.as_deref().filter(|email| !email.is_empty()) {
+                let _ = write!(
+                    output,
+                    "<div class=\"reference-email\"><a href=\"mailto:{}\">{}</a></div>",
+                    html_escape::encode_double_quoted_attribute(email),
+                    html_escape::encode_text(email)
+                );
+            }
+            detail("reference-phone", &value.phone, output);
+            detail("reference-note", &value.note, output);
+        }
+        _ => {}
+    }
 }
 
 fn render_rich_html(value: &RichText, output: &mut String) {
