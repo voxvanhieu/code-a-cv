@@ -75,7 +75,8 @@ then its own files. In a variant folder:
 
   `drop` adds up through nested variants, and a deeper variant's file for a
   dropped section brings it back. `order` and `tags` come from the deepest
-  variant that sets them.
+  variant that sets them, and `order` skips sections that `drop` or `tags`
+  removed.
 
 Folders named `dist` or `assets`, folders starting with `_` or `.`, and
 folders with no Markdown files are not variants.

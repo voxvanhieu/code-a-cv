@@ -409,6 +409,11 @@ impl Assembly {
     /// Apply `drop`, `tags` and `order` to the parsed CV.
     fn shape(&self, cv: &mut CvDocument, sources: &Sources) -> Result<Vec<String>> {
         let mut notes = Vec::new();
+        let written: BTreeSet<String> = cv
+            .sections
+            .iter()
+            .map(|section| section.id.clone())
+            .collect();
         let ids = cv
             .sections
             .iter()
@@ -441,7 +446,8 @@ impl Assembly {
             let mut sorted = Vec::with_capacity(cv.sections.len());
             for id in order {
                 let Some(at) = cv.sections.iter().position(|section| &section.id == id) else {
-                    if self.dropped.contains(id) {
+                    // Gone through `drop` or `tags`: nothing to place.
+                    if written.contains(id) {
                         continue;
                     }
                     return Err(Error::Message(format!(

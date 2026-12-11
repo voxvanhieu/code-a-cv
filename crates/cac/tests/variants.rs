@@ -403,3 +403,19 @@ fn a_variant_front_matter_key_replaces_the_main_cv_field() {
     assert!(quiet["profile"].get("email").is_none(), "{quiet}");
     assert_eq!(quiet["profile"]["headline"], "Backend engineer");
 }
+
+#[test]
+fn order_skips_sections_that_tags_leave_out() {
+    let project = project(&[
+        (
+            "cv.md",
+            "# Ada Lovelace\n\n## Experience {.experience}\n\n### Engineer, Analytical Engines\nPeriod: 2020-01–Present\n\n## Skills {.skills}\nTags: frontend\n\n- CSS\n\n## Education {.education}\n\n### BSc Mathematics, University of London\nPeriod: 2016-09–2020-06\n",
+        ),
+        (
+            "backend/cv.md",
+            "---\ntags: [backend]\norder: [skills, education, experience]\n---\n",
+        ),
+    ]);
+    let cv = explain(project.path(), &["backend"]);
+    assert_eq!(section_ids(&cv), ["education", "experience"]);
+}
