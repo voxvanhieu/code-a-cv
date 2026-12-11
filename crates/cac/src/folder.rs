@@ -498,13 +498,13 @@ impl Lines {
 
 /// Code fences, so lines inside one are never headings or placeholders.
 #[derive(Default)]
-struct Fence {
+pub(crate) struct Fence {
     open: Option<String>,
 }
 
 impl Fence {
     /// Whether `line` is a fence or inside one.
-    fn track(&mut self, line: &str) -> bool {
+    pub(crate) fn track(&mut self, line: &str) -> bool {
         let trimmed = line.trim_start();
         let marker: String = trimmed
             .chars()
@@ -531,7 +531,7 @@ impl Fence {
     }
 }
 
-fn heading_level(line: &str) -> Option<usize> {
+pub(crate) fn heading_level(line: &str) -> Option<usize> {
     if line.starts_with("    ") || line.starts_with('\t') {
         return None;
     }
@@ -552,7 +552,7 @@ fn first_heading_level(text: &str) -> Option<usize> {
 }
 
 /// `{{id}}` alone on a line.
-fn placeholder(line: &str) -> Option<&str> {
+pub(crate) fn placeholder(line: &str) -> Option<&str> {
     line.trim()
         .strip_prefix("{{")?
         .strip_suffix("}}")

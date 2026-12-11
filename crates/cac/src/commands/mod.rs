@@ -4,5 +4,6 @@ pub mod convert;
 pub mod fmt;
 pub mod init;
 pub mod schema;
+pub mod split;
 pub mod theme;
 pub mod variants;

@@ -43,6 +43,11 @@ Files that are not sections stay out: a name starting with `_` (`_notes.md`),
 a name that is not an id (`README.md`), or a file whose first heading is a
 `#` name, which is another whole CV.
 
+`cac split` moves the sections written in the CV into their own files and
+leaves a `{{id}}` line in each one's place; `cac split experience` moves one.
+It checks that the CV reads the same afterwards and changes nothing if it
+would not. `cac split --dry-run` lists what it would write.
+
 ## Variants
 
 A sub-folder of the CV folder is a variant, named for the folder. Nested

@@ -330,3 +330,55 @@ fn build_all_writes_the_cv_and_each_variant() {
         .assert()
         .failure();
 }
+
+const INLINE: &str = "# Ada Lovelace\nEmail: ada@example.com\n\nEngineer.\n\n## Experience {.experience}\n\n### Engineer, Analytical Engines\nPeriod: 2020-01–Present\n\n- Cut build time by 35%\n\n## Skills\n\n- Rust, Go\n";
+
+#[test]
+fn split_moves_sections_into_files_without_changing_the_cv() {
+    let project = project(&[("cv.md", INLINE)]);
+    let before = explain(project.path(), &[]);
+    cac(project.path())
+        .args(["split", "--dry-run"])
+        .assert()
+        .success()
+        .stdout("WOULD CREATE experience.md\nWOULD CREATE skills.md\nWOULD UPDATE cv.md\n");
+    assert!(!project.path().join("skills.md").exists());
+    cac(project.path())
+        .args(["split", "skills"])
+        .assert()
+        .success()
+        .stdout("CREATED skills.md\nUPDATED cv.md\n");
+    assert_eq!(
+        fs::read_to_string(project.path().join("skills.md")).unwrap(),
+        "## Skills\n\n- Rust, Go\n"
+    );
+    cac(project.path()).arg("split").assert().success();
+    assert_eq!(
+        fs::read_to_string(project.path().join("cv.md")).unwrap(),
+        "# Ada Lovelace\nEmail: ada@example.com\n\nEngineer.\n\n{{experience}}\n\n{{skills}}\n"
+    );
+    assert_eq!(explain(project.path(), &[]), before);
+    cac(project.path())
+        .arg("split")
+        .assert()
+        .success()
+        .stdout("NOTHING TO SPLIT\n");
+}
+
+#[test]
+fn split_refuses_unknown_sections_and_existing_files() {
+    let project = project(&[("cv.md", INLINE), ("_skills.md", "kept\n")]);
+    assert!(error(project.path(), &["split", "talks"]).contains(
+        "`cv.md` has no section `talks` written in it; the sections it holds are `experience`, `skills`"
+    ));
+    write(project.path(), "skills.md", "# Another CV\n");
+    assert!(
+        error(project.path(), &["split"])
+            .contains("`skills.md` already exists; move or rename it, then run `cac split` again")
+    );
+    assert_eq!(
+        fs::read_to_string(project.path().join("cv.md")).unwrap(),
+        INLINE
+    );
+    assert!(!project.path().join("experience.md").exists());
+}

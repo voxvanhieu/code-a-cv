@@ -54,6 +54,7 @@ fn help_screens_match_snapshots() {
         (&["convert"][..], include_str!("snapshots/convert-help.txt")),
         (&["fmt"][..], include_str!("snapshots/fmt-help.txt")),
         (&["schema"][..], include_str!("snapshots/schema-help.txt")),
+        (&["split"][..], include_str!("snapshots/split-help.txt")),
         (&["theme"][..], include_str!("snapshots/theme-help.txt")),
         (
             &["variants"][..],

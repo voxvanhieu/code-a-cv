@@ -1,0 +1,17 @@
+Move sections of the CV into their own files
+
+Usage: cac split [OPTIONS] [SECTION]...
+
+Arguments:
+  [SECTION]...  Move only these sections, by id; defaults to every section written in the CV
+
+Options:
+      --dry-run  List the files that would be written without writing them
+  -h, --help     Print help
+
+Each section moves to a file named for its id, like experience.md, and the CV keeps a {{experience}} line in its place. The CV builds the same before and after.
+
+Examples:
+  cac split
+  cac split experience projects
+  cac split --dry-run

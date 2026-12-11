@@ -9,6 +9,7 @@ Commands:
   convert   Convert a CV to another source format
   fmt       Format a CV in its existing source format
   schema    Refresh the settings JSON Schema and validate .cac/settings.json
+  split     Move sections of the CV into their own files
   theme     Find, install, and manage themes
   variants  List the CV's variants
   help      Print this message or the help of the given subcommand(s)
