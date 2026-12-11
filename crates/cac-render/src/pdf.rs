@@ -6,10 +6,12 @@ use cac_core::CvDocument;
 use image::ImageEncoder as _;
 use thiserror::Error;
 use typst::diag::{FileError, FileResult, Severity, SourceDiagnostic};
-use typst::foundations::{Bytes, Datetime, Duration, Smart};
+use typst::foundations::{Bytes, Datetime, Duration, Label, Selector, Smart, Value};
+use typst::introspection::{Introspector as _, MetadataElem};
 use typst::syntax::{DiagSpan, FileId, RootedPath, Source, VirtualPath, VirtualRoot};
 use typst::text::{Font, FontBook};
 use typst::utils::LazyHash;
+use typst::utils::PicoStr;
 use typst::{Library, LibraryExt, World, WorldExt as _};
 use typst_kit::fonts::{FontStore, embedded};
 use typst_layout::PagedDocument;
@@ -26,6 +28,9 @@ const MAIN_TYP: &str = MAIN_TYP_SOURCE;
 const BASE_TYP: &str = BASE_TYP_SOURCE;
 const STYLE_TYP: &str = STYLE_TYP_SOURCE;
 const LAYOUT_TYP: &str = LAYOUT_TYP_SOURCE;
+/// Evaluates only the theme module and records whether it is a 0.3
+/// component theme, for [`theme_exports_components`].
+const PROBE_TYP: &str = "#import \"/.cac/theme.typ\": theme\n#metadata(type(theme) == dictionary and \"components\" in theme and \"layout\" not in theme) <cac-legacy-components>\n";
 const CLASSIC_TYP: &str = include_str!("typst/themes/classic.typ");
 
 pub const EMBEDDED_THEME_NAMES: &[&str] = &["classic"];
@@ -120,10 +125,7 @@ pub(crate) fn render_pdf_document(
     render_settings.theme = None;
     render_settings.theme_project = None;
     let shimmed = crate::style::legacy::shim(&render_settings);
-    let theme_uses_components = resolved
-        .source_text
-        .as_deref()
-        .is_some_and(|source| source.contains("components:"));
+    let theme_uses_components = theme_exports_components(&resolved, &render_settings, options)?;
     if theme_uses_components {
         eprintln!(
             "NOTE legacy component themes are deprecated; migrate to layout hooks or theme.toml"
@@ -207,10 +209,7 @@ pub fn render_pdf_and_preview_with_options(
     render_settings.theme = None;
     render_settings.theme_project = None;
     let shimmed = crate::style::legacy::shim(&render_settings);
-    let theme_uses_components = resolved
-        .source_text
-        .as_deref()
-        .is_some_and(|source| source.contains("components:"));
+    let theme_uses_components = theme_exports_components(&resolved, &render_settings, options)?;
     if theme_uses_components {
         eprintln!(
             "NOTE legacy component themes are deprecated; migrate to layout hooks or theme.toml"
@@ -303,6 +302,45 @@ pub fn render_pdf_and_preview_with_options(
         width,
         height,
     ))
+}
+
+/// Whether the theme's exported dictionary is a 0.3 component theme
+/// (`components` without `layout`). Decided from the evaluated value, not
+/// the source text, so a comment or string that mentions `components:`
+/// changes nothing. Only themes on disk can be legacy.
+fn theme_exports_components(
+    resolved: &ResolvedTheme,
+    settings: &Settings,
+    options: &RenderOptions,
+) -> Result<bool, RenderError> {
+    if resolved.directory.is_none() {
+        return Ok(false);
+    }
+    let mut world = CacWorld::new(
+        WorldInputs {
+            json: b"{}".to_vec(),
+            settings: b"{}".to_vec(),
+            style: b"{}".to_vec(),
+            settings_style: b"{}".to_vec(),
+            document_date: "null".into(),
+        },
+        settings,
+        resolved,
+        Default::default(),
+        options.project_dir.clone(),
+    )?;
+    world.main_source = Source::new(world.main, PROBE_TYP.into());
+    // A theme that fails to evaluate is reported by the real compile.
+    let Ok(document) = typst::compile::<PagedDocument>(&world).output else {
+        return Ok(false);
+    };
+    let label = Label::new(PicoStr::intern("cac-legacy-components")).expect("valid label");
+    Ok(document
+        .introspector()
+        .query(&Selector::Label(label))
+        .iter()
+        .filter_map(|content| content.to_packed::<MetadataElem>())
+        .any(|metadata| metadata.value == Value::Bool(true)))
 }
 
 struct ResolvedTheme {

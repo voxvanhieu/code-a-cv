@@ -1637,3 +1637,43 @@ fn sha256_of(bytes: &[u8]) -> String {
 fn hex_encode(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
+
+#[test]
+fn legacy_theme_notice_follows_the_exported_value_not_the_source_text() {
+    let directory = tempdir().unwrap();
+    fs::write(directory.path().join("cv.md"), CLEAN_MARKDOWN).unwrap();
+    let theme = directory.path().join(".cac/themes/probe");
+    fs::create_dir_all(&theme).unwrap();
+    fs::write(
+        directory.path().join("settings.json"),
+        r#"{"root":"cv.md","theme":"probe"}"#,
+    )
+    .unwrap();
+    let notice = "legacy component themes are deprecated";
+    // A modern theme that only mentions the word in a comment and a string.
+    fs::write(
+        theme.join("theme.typ"),
+        "// no components: here\n#let note = \"components: none\"\n#let theme = (layout: (family: \"classic\"))\n",
+    )
+    .unwrap();
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .args(["build", "--format", "pdf"])
+        .assert()
+        .success()
+        .stderr(predicates::str::contains(notice).not());
+    // A 0.3 component theme still gets the notice.
+    fs::write(
+        theme.join("theme.typ"),
+        "#import \"/.cac/base.typ\" as base\n#let theme = base.extend(components: (:))\n",
+    )
+    .unwrap();
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .args(["build", "--format", "pdf"])
+        .assert()
+        .success()
+        .stderr(predicates::str::contains(notice));
+}
