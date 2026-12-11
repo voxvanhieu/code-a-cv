@@ -61,6 +61,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `cac build -o -` writes a single format to standard output (`--format html` or `--format pdf`) with status lines on stderr, instead of creating a folder named `-`.
 - `cac check` prints diagnostics on stderr as `warning[CAC301] path: message`, leaving only `PASS` or `FAIL` on stdout, and no longer adds a second `error: CV checks failed` line.
 - `cac theme init --no-input` never prompts and names the missing arguments instead, for scripts and CI.
+- A missing theme names the folders that were searched and suggests `cac theme list` or `cac theme install <name>`; `theme remove` names the folder it checked.
 
 ## [0.3.0]
 

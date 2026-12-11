@@ -281,7 +281,10 @@ fn remove(args: LocationArgs) -> Result<()> {
     project::reject_selected_removal(&args.theme)?;
     let directory = selected_root(args.local)?.join(&args.theme);
     if !directory.join("theme.typ").is_file() {
-        return Err(Error::ThemeNotInstalled(args.theme));
+        return Err(Error::ThemeNotInstalled {
+            name: args.theme,
+            directory,
+        });
     }
     fs::remove_dir_all(&directory)?;
     println!("REMOVED {} ({})", args.theme, location_name(args.local));

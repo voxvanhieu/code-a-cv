@@ -118,6 +118,41 @@ fn theme_init_creates_a_development_project_from_arguments() {
 }
 
 #[test]
+fn a_missing_theme_names_where_it_looked_and_the_next_command() {
+    let directory = tempdir().unwrap();
+    fs::write(directory.path().join("cv.md"), "# Ada\n").unwrap();
+    fs::write(
+        directory.path().join("settings.json"),
+        r#"{"theme":"nope"}"#,
+    )
+    .unwrap();
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .args(["build", "--format", "pdf"])
+        .assert()
+        .code(1)
+        .stderr(
+            predicates::str::contains("theme `nope` was not found in ")
+                .and(predicates::str::contains(".cac/themes/nope"))
+                .and(predicates::str::contains("the built-in themes"))
+                .and(predicates::str::contains("`cac theme list`"))
+                .and(predicates::str::contains("`cac theme install nope`")),
+        );
+
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .args(["theme", "remove", "nope", "--local"])
+        .assert()
+        .code(1)
+        .stderr(
+            predicates::str::contains("theme `nope` is not installed in ")
+                .and(predicates::str::contains("`cac theme list`")),
+        );
+}
+
+#[test]
 fn theme_init_with_no_input_never_prompts() {
     let directory = tempdir().unwrap();
     Command::cargo_bin("cac")

@@ -48,8 +48,14 @@ pub enum RenderError {
     Json(#[from] serde_json::Error),
     #[error(transparent)]
     Settings(#[from] SettingsError),
-    #[error("theme `{0}` was not found in the project, user, or embedded theme directories")]
-    ThemeNotFound(String),
+    #[error(
+        "theme `{name}` was not found{searched}; run `cac theme list` to see the themes you have, or `cac theme install {name}` to download it",
+        searched = searched_list(searched)
+    )]
+    ThemeNotFound {
+        name: String,
+        searched: Vec<PathBuf>,
+    },
     #[error("could not read theme file `{path}`: {source}")]
     ThemeFile {
         path: String,
@@ -343,6 +349,21 @@ fn theme_exports_components(
         .any(|metadata| metadata.value == Value::Bool(true)))
 }
 
+/// `" in a/, b/ or the built-in themes"` for the not-found message.
+fn searched_list(searched: &[PathBuf]) -> String {
+    let mut places: Vec<String> = searched
+        .iter()
+        .map(|path| format!("`{}`", path.display()))
+        .collect();
+    places.push("the built-in themes".into());
+    let last = places.pop().unwrap_or_default();
+    if places.is_empty() {
+        format!(" in {last}")
+    } else {
+        format!(" in {} or {last}", places.join(", "))
+    }
+}
+
 struct ResolvedTheme {
     source_text: Option<String>,
     source: ThemeSource,
@@ -352,12 +373,14 @@ struct ResolvedTheme {
 
 fn resolve_theme(name: &str, options: &RenderOptions) -> Result<ResolvedTheme, RenderError> {
     validate_theme_name(name)?;
+    let mut searched = Vec::new();
     for (root, source) in [
         (options.project_dir.as_deref(), ThemeSource::Project),
         (options.user_dir.as_deref(), ThemeSource::User),
     ] {
         if let Some(root) = root {
             let directory = root.join("themes").join(name);
+            searched.push(directory.clone());
             if directory.join("theme.typ").is_file() {
                 return Ok(ResolvedTheme {
                     source_text: std::fs::read_to_string(directory.join("theme.typ")).ok(),
@@ -376,7 +399,10 @@ fn resolve_theme(name: &str, options: &RenderOptions) -> Result<ResolvedTheme, R
             embedded_source: Some(source),
         })
     } else {
-        Err(RenderError::ThemeNotFound(name.into()))
+        Err(RenderError::ThemeNotFound {
+            name: name.into(),
+            searched,
+        })
     }
 }
 

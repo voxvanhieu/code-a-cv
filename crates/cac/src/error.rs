@@ -49,7 +49,9 @@ pub enum Error {
     CheckFailed,
     #[error("could not determine the user home directory")]
     HomeDirectory,
-    #[error("theme `{0}` is not available in the downloadable theme registry")]
+    #[error(
+        "theme `{0}` is not available in the downloadable theme registry; run `cac theme search` to see the themes you can install"
+    )]
     DownloadableTheme(String),
     #[error("theme name `{0}` is reserved by cac and cannot be installed")]
     SystemThemeName(String),
@@ -57,8 +59,11 @@ pub enum Error {
     ThemeRegistry(String),
     #[error("downloaded theme `{theme}` file `{path}` failed checksum verification")]
     ThemeChecksum { theme: String, path: String },
-    #[error("theme `{0}` is not installed in the selected location")]
-    ThemeNotInstalled(String),
+    #[error(
+        "theme `{name}` is not installed in `{}`; run `cac theme list` to see where your themes are",
+        directory.display()
+    )]
+    ThemeNotInstalled { name: String, directory: PathBuf },
     #[error("theme project error: {0}")]
     ThemeProject(String),
     #[error("no sections or entries are tagged with {0}; nothing to build")]
