@@ -19,7 +19,7 @@ mod project;
 mod test;
 
 pub const ABOUT: &str = "Find, install, and manage themes";
-pub const AFTER_HELP: &str = "Examples:\n  cac theme init my-theme --author 'Ada Lovelace'\n  cac theme test\n  cac theme pack\n  cac theme list\n  cac theme install classic-blue --local";
+pub const AFTER_HELP: &str = "Examples:\n  cac theme use classic-blue\n  cac theme list\n  cac theme install classic-blue --local\n  cac theme init my-theme --author 'Ada Lovelace'\n  cac theme test\n  cac theme pack";
 
 #[derive(ClapArgs)]
 pub struct Args {
@@ -29,6 +29,8 @@ pub struct Args {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Build the current CV project with a theme
+    Use(ThemeArgs),
     /// Create a theme-development project
     Init(init::Args),
     /// Validate and generate the current theme project
@@ -123,6 +125,7 @@ fn version_at_least(required: &str) -> bool {
 
 pub fn run(args: Args) -> Result<()> {
     match args.command {
+        Command::Use(args) => use_theme(args),
         Command::Init(args) => init::run(args),
         Command::Test(args) => test::run(args),
         Command::Pack => pack::run(),
@@ -132,6 +135,23 @@ pub fn run(args: Args) -> Result<()> {
         Command::Install(args) => install(args),
         Command::Remove(args) => remove(args),
     }
+}
+
+/// Point `.cac/settings.json` at a theme the project can find: a project or
+/// user theme, or an embedded one.
+fn use_theme(args: ThemeArgs) -> Result<()> {
+    cac_render::validate_theme_name(&args.theme)?;
+    let project = crate::project::Project::discover(Path::new("."))?;
+    let settings_path = project.settings_file()?.to_path_buf();
+    let mut settings = project.settings.clone();
+    settings.theme = Some(args.theme.clone());
+    let theme = cac_render::find_theme(&project.render_options(settings.clone()))?;
+    let mut bytes = serde_json::to_vec_pretty(&settings)?;
+    bytes.push(b'\n');
+    fs::write(&settings_path, bytes)?;
+    println!("THEME {} ({})", theme.name, theme.source);
+    crate::source::print_result("updated", &settings_path);
+    Ok(())
 }
 
 fn list() -> Result<()> {
@@ -420,8 +440,12 @@ fn selected_root(local: bool) -> Result<PathBuf> {
     if local { local_root() } else { user_root() }
 }
 
+/// The project's own themes: `.cac/themes` in the project root, found
+/// from any sub-folder like every other command.
 fn local_root() -> Result<PathBuf> {
-    Ok(std::env::current_dir()?.join(".cac/themes"))
+    Ok(crate::project::Project::discover(Path::new("."))?
+        .cac_dir()
+        .join("themes"))
 }
 
 fn user_root() -> Result<PathBuf> {

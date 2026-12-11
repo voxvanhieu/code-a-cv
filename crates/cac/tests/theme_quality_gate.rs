@@ -34,16 +34,18 @@ fn project() -> TempDir {
     .assert()
     .success();
     edit_manifest(root.path(), |manifest| {
-        manifest["description"] = "A useful theme".into()
+        manifest.insert("description".into(), "A useful theme".into());
     });
     root
 }
 
-fn edit_manifest(root: &Path, edit: impl FnOnce(&mut serde_json::Value)) {
-    let path = root.join(".cac/themes/portfolio/theme.json");
-    let mut value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    edit(&mut value);
-    fs::write(path, serde_json::to_vec_pretty(&value).unwrap()).unwrap();
+/// Edit the `[theme]` table of the theme's `theme.toml`, the file its
+/// author writes; `theme.json` is generated from it.
+fn edit_manifest(root: &Path, edit: impl FnOnce(&mut toml::Table)) {
+    let path = root.join(".cac/themes/portfolio/theme.toml");
+    let mut value: toml::Table = toml::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    edit(value["theme"].as_table_mut().unwrap());
+    fs::write(path, toml::to_string(&value).unwrap()).unwrap();
 }
 
 fn artifacts(root: &Path) -> Vec<Vec<u8>> {
@@ -151,14 +153,16 @@ fn test_and_pack_require_consistent_project_settings() {
 #[test]
 fn invalid_metadata_and_missing_entrypoint_fail_without_output() {
     for (key, value) in [
-        ("name", serde_json::json!("other")),
-        ("description", serde_json::json!(" ")),
-        ("author", serde_json::json!("bad\nauthor")),
-        ("license", serde_json::json!("")),
-        ("author_url", serde_json::json!("file:///tmp")),
+        ("name", "other"),
+        ("description", " "),
+        ("author", "bad\nauthor"),
+        ("license", ""),
+        ("author_url", "file:///tmp"),
     ] {
         let root = project();
-        edit_manifest(root.path(), |manifest| manifest[key] = value);
+        edit_manifest(root.path(), |manifest| {
+            manifest.insert(key.into(), value.into());
+        });
         cac(root.path(), &["theme", "test"]).assert().failure();
         assert!(!root.path().join("dist").exists());
     }
@@ -199,9 +203,15 @@ fn archive_contains_exact_manifest_bytes_hashes_and_normalized_entries() {
     fs::write(theme.join("assets/日本語/icon.txt"), "Unicode asset").unwrap();
     fs::write(theme.join("fonts/LICENSE.txt"), "Font license").unwrap();
     edit_manifest(root.path(), |m| {
-        m["description"] = "<script>alert(1)</script>\n# Heading".into();
-        m["author"] = "<img src=x onerror=alert(1)> | [Анна]".into();
-        m["license"] = "MIT\n| injected | row |".into();
+        m.insert(
+            "description".into(),
+            "<script>alert(1)</script>\n# Heading".into(),
+        );
+        m.insert(
+            "author".into(),
+            "<img src=x onerror=alert(1)> | [Анна]".into(),
+        );
+        m.insert("license".into(), "MIT\n| injected | row |".into());
     });
     cac(root.path(), &["theme", "pack"])
         .assert()
@@ -477,6 +487,7 @@ fn shared_failure_names_the_fixture_and_preserves_previous_artifacts() {
 #[test]
 fn theme_projects_package_without_version_metadata() {
     let root = project();
+    cac(root.path(), &["theme", "test"]).assert().success();
     let manifest: serde_json::Value = serde_json::from_slice(
         &fs::read(root.path().join(".cac/themes/portfolio/theme.json")).unwrap(),
     )

@@ -4,6 +4,7 @@ mod pdf;
 mod settings;
 mod shared;
 mod style;
+mod theme;
 mod view;
 
 pub use html::{render_html, render_html_for_sheet, render_html_with};
@@ -21,7 +22,14 @@ pub use settings::{
     SpacingSettings, TypographySettings, settings_schema, validate_theme_name,
 };
 
+pub use theme::{
+    ComponentNote, EMPTY_COMPONENT_REGISTRY, THEME_MANIFEST, ThemeInfo, component_notes,
+    find_theme, parse_theme_manifest, read_theme_manifest, resolve_components,
+    resolved_style_with_theme,
+};
+
 pub use shared::{SharedThemeArtifact, SharedThemeError, test_shared_theme};
+pub use style::schema::{ComponentSpec, ThemeManifest, ThemeMeta};
 pub use style::{
     ColorSpec, HeaderAlign, HeadingTransform, Length, LengthUnit, ResolvedStyle, RuleStyle,
     ShimmedSettings, StyleContractError, StyleOverrides, TextAlign, Weight, classic_family,

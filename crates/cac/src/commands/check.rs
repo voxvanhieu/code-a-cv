@@ -41,9 +41,11 @@ pub struct Args {
 }
 
 pub fn run(args: Args) -> Result<()> {
+    let project =
+        crate::project::Project::discover(&crate::project::start_for(args.input.as_deref()))?;
     let input = match args.input {
         Some(input) => input,
-        None => crate::project::Project::discover(Path::new("."))?.cv_path(),
+        None => project.cv_path(),
     };
     let cv = read_cv(&input, args.input_format)?;
     if args.explain {
@@ -55,6 +57,7 @@ pub fn run(args: Args) -> Result<()> {
         packs.push(load_pack(path)?);
     }
     diagnostics.extend(cac_check::packs::check_packs(&cv, &packs));
+    diagnostics.extend(component_diagnostics(&cv, &project)?);
     // Diagnostics go to stderr like a compiler's, so stdout carries only
     // the explained fields and the final PASS or FAIL line.
     for diagnostic in &diagnostics {
@@ -77,6 +80,30 @@ pub fn run(args: Args) -> Result<()> {
     } else {
         Ok(())
     }
+}
+
+/// Notes on components for the theme the project uses: a fallback a build
+/// will take, or a field the theme's component does not read. A theme that
+/// is not installed is the build's business, not the content's.
+fn component_diagnostics(
+    cv: &cac_core::CvDocument,
+    project: &crate::project::Project,
+) -> Result<Vec<cac_check::Diagnostic>> {
+    let options = project.render_options(project.settings.clone());
+    let theme = match cac_render::find_theme(&options) {
+        Ok(theme) => theme,
+        Err(cac_render::RenderError::ThemeNotFound { .. }) => return Ok(Vec::new()),
+        Err(error) => return Err(error.into()),
+    };
+    Ok(cac_render::component_notes(cv, &theme)
+        .into_iter()
+        .map(|note| cac_check::Diagnostic {
+            severity: Severity::Warning,
+            code: "component",
+            path: note.path,
+            message: note.message,
+        })
+        .collect())
 }
 
 /// Read a pack file and parse it. Filesystem access lives in the `cac`

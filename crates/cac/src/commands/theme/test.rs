@@ -46,14 +46,17 @@ fn test_current_with_shared(shared: bool) -> Result<TestedTheme> {
         }
     }
     let mut files = collect_files(&theme_dir)?;
+    // theme.toml is what the author writes; theme.json is generated from
+    // it below, with the file list and digests a registry install checks.
+    let theme_toml =
+        cac_render::read_theme_manifest(&theme_dir, &project.name)?.ok_or_else(|| {
+            Error::ThemeProject(format!(
+                "`{}` is missing; it names the theme and its author",
+                theme_dir.join(cac_render::THEME_MANIFEST).display()
+            ))
+        })?;
     let manifest_path = theme_dir.join("theme.json");
-    let mut manifest = metadata::read(&manifest_path).map_err(Error::ThemeProject)?;
-    if manifest.name != project.name {
-        return Err(Error::ThemeProject(format!(
-            "manifest name `{}` does not match theme project `{}`",
-            manifest.name, project.name
-        )));
-    }
+    let mut manifest = metadata::from_theme_toml(&theme_toml.theme).map_err(Error::ThemeProject)?;
     metadata::validate_editable(&manifest).map_err(Error::ThemeProject)?;
     if !theme_dir.join("theme.typ").is_file() {
         return Err(Error::ThemeProject(

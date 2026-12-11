@@ -358,8 +358,15 @@ Period: 2021–2022
 The theme receives the literal section kind and ID; no theme registration or
 compiler rebuild is needed to introduce another section category. Themes that
 do not recognize the category use their normal section layout. Parsing,
-formatting, and conversion work without a theme installed. A new section kind
-does not introduce new structured entry fields; use existing entry kinds and prose.
+formatting, and conversion work without a theme installed.
+
+A theme that declares the component in its `theme.toml` draws such sections
+with its own Typst file. Under a component that is not native, every
+`Key: value` line of an entry is an open field the theme reads, so
+`Value: 40%` needs no other markup; cac's own keys (`Kind`, `Period`,
+`Organization` and the like) keep their usual meaning. `cac check` warns about
+a field the theme's component does not read. See
+[components](themes.md#components).
 
 Legacy `<!-- cac:section id=career kind=experience -->` annotations remain
 accepted. Markdown conversion emits `Kind:` and `Id:` lines; `cac fmt` preserves the existing syntax. Do not declare

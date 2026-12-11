@@ -140,13 +140,8 @@ pub fn run(args: Args) -> Result<()> {
         stem = format!("{stem}-{variant}");
         kept
     };
-    let resolved_style = cac_render::resolved_style_for(&settings, settings.theme_name())
-        .map_err(|error| cac_render::SettingsError::Style(error.to_string()))?;
-    let render_options = cac_render::RenderOptions {
-        project_dir: Some(project.cac_dir()),
-        user_dir: user_cac_directory(),
-        settings,
-    };
+    let render_options = project.render_options(settings);
+    let resolved_style = cac_render::resolved_style_with_theme(&render_options)?;
     if to_stdout {
         // Standard output carries only the document; status goes to stderr.
         let format = args.formats[0];
@@ -228,10 +223,4 @@ fn valid_variant_tag(tag: &str) -> std::result::Result<(), String> {
             "variant tag `{tag}` must be lowercase letters, digits, and inner hyphens"
         ))
     }
-}
-
-fn user_cac_directory() -> Option<PathBuf> {
-    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-        .map(PathBuf::from)
-        .map(|path| path.join(".cac"))
 }

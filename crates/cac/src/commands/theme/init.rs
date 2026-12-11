@@ -9,7 +9,6 @@ use crate::error::{Error, Result};
 use crate::source::print_result;
 
 use super::SYSTEM_THEME_NAMES;
-use super::metadata::ThemeMetadata;
 
 #[derive(ClapArgs)]
 pub(super) struct Args {
@@ -175,15 +174,6 @@ fn scaffold(name: &str, author: &str, author_url: Option<url::Url>) -> Result<()
         theme_project: None,
         ..Default::default()
     };
-    let manifest = ThemeMetadata {
-        name: name.into(),
-        description: String::new(),
-        author: author.into(),
-        author_url,
-        license: "MIT".into(),
-        preview: Some("preview.jpg".into()),
-        files: Vec::new(),
-    };
     fs::create_dir_all(theme_dir.join("assets"))?;
     fs::create_dir_all(theme_dir.join("fonts"))?;
     fs::write("cv.md", cac_io::STARTER_MARKDOWN)?;
@@ -192,8 +182,8 @@ fn scaffold(name: &str, author: &str, author_url: Option<url::Url>) -> Result<()
     fs::write(crate::project::SETTINGS, settings_bytes)?;
     schema::sync(Path::new(""))?;
     fs::write(
-        theme_dir.join("theme.json"),
-        super::metadata::bytes(&manifest)?,
+        theme_dir.join(cac_render::THEME_MANIFEST),
+        theme_toml(name, author, author_url.as_ref()),
     )?;
     // Real files under .cac/ so `typst watch main.typ` and editor
     // extensions work outside cac (Y1): the bridge, the base library, the
@@ -203,6 +193,10 @@ fn scaffold(name: &str, author: &str, author_url: Option<url::Url>) -> Result<()
         (cac_render::LAYOUT_TYP_SOURCE, Path::new(".cac/layout.typ")),
         (cac_render::BASE_TYP_SOURCE, Path::new(".cac/base.typ")),
         (cac_render::MAIN_TYP_SOURCE, Path::new(".cac/main.typ")),
+        (
+            cac_render::EMPTY_COMPONENT_REGISTRY,
+            Path::new(".cac/component-registry.typ"),
+        ),
     ] {
         fs::write(target, source)?;
     }
@@ -230,12 +224,13 @@ fn scaffold(name: &str, author: &str, author_url: Option<url::Url>) -> Result<()
         Path::new("cv.md"),
         Path::new(crate::project::SETTINGS),
         Path::new(".cac/settings.schema.json"),
-        theme_dir.join("theme.json").as_path(),
+        theme_dir.join(cac_render::THEME_MANIFEST).as_path(),
         theme_dir.join("theme.typ").as_path(),
         Path::new(".cac/style.typ"),
         Path::new(".cac/layout.typ"),
         Path::new(".cac/base.typ"),
         Path::new(".cac/main.typ"),
+        Path::new(".cac/component-registry.typ"),
         Path::new(".cac/cv.json"),
         Path::new(".cac/style.json"),
         Path::new(".cac/settings-style.json"),
@@ -247,7 +242,29 @@ fn scaffold(name: &str, author: &str, author_url: Option<url::Url>) -> Result<()
     eprintln!("Run `typst watch --root . .cac/main.typ` for live preview outside cac.");
     eprintln!(
         "Edit the description in {} before running `cac theme test`.",
-        theme_dir.join("theme.json").display()
+        theme_dir.join(cac_render::THEME_MANIFEST).display()
     );
     Ok(())
+}
+
+/// The starting `theme.toml`: the theme's name and author, and commented
+/// examples of the two things a theme usually adds.
+fn theme_toml(name: &str, author: &str, author_url: Option<&url::Url>) -> String {
+    let quote = |value: &str| toml::Value::String(value.to_owned()).to_string();
+    let author_url = author_url.map_or_else(String::new, |url| {
+        format!("author_url = {}\n", quote(url.as_str()))
+    });
+    format!(
+        "[theme]\nname = {}\ndescription = \"\"\nauthor = {}\n{author_url}license = \"MIT\"\n\n\
+# Style values for this theme. A CV's .cac/settings.json still wins.\n\
+# [style.colors]\n\
+# accent = \"#1f4e79\"\n\n\
+# A component of this theme's own; a CV uses it as `## Results {{.metrics .custom}}`.\n\
+# [components.metrics]\n\
+# description = \"Big numbers with a label\"\n\
+# fields = [\"value\", \"label\"]\n\
+# render = \"components/metrics.typ\"\n",
+        quote(name),
+        quote(author),
+    )
 }

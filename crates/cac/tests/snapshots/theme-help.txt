@@ -3,6 +3,7 @@ Find, install, and manage themes
 Usage: cac theme <COMMAND>
 
 Commands:
+  use      Build the current CV project with a theme
   init     Create a theme-development project
   test     Validate and generate the current theme project
   pack     Test and package the current theme project
@@ -17,8 +18,9 @@ Options:
   -h, --help  Print help
 
 Examples:
+  cac theme use classic-blue
+  cac theme list
+  cac theme install classic-blue --local
   cac theme init my-theme --author 'Ada Lovelace'
   cac theme test
   cac theme pack
-  cac theme list
-  cac theme install classic-blue --local

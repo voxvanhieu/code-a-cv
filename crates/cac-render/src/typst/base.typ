@@ -1,6 +1,8 @@
 
 #import "style.typ": dictionaries, dictionaries-sparse
 #import "layout.typ": families, form-requirements
+// Generated from the theme's theme.toml: component name to render(ctx, section).
+#import "component-registry.typ": sections as theme-sections
 
 // The built-in dictionaries come from the resolved style sheet
 // (/.cac/style.json); no defaults are written here anymore.
@@ -360,6 +362,15 @@
     // Legacy adapter: 0.3 component dictionaries, for one release.
     merge(components, theme.at("components", default: (:)))
   }
+  // A section whose component the theme declares in theme.toml renders
+  // through that component; every other section keeps the section hook.
+  let section-hook = resolved-components.section
+  let resolved-components = merge(resolved-components, (
+    section: (ctx, section) => {
+      let component = theme-sections.at(section.kind, default: none)
+      if component == none { section-hook(ctx, section) } else { component(ctx, section) }
+    },
+  ))
   let ctx = (
     cv: cv,
     tokens: tokens,

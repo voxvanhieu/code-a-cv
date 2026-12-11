@@ -1,9 +1,14 @@
+mod components;
 mod date;
 mod document;
 mod fields;
 mod packs;
 mod rich_text;
 
+pub use components::{
+    NATIVE_COMPONENTS, NativeComponent, component_kind, component_name, is_native_component,
+    is_native_kind,
+};
 pub use date::{DatePoint, Period, PeriodError};
 pub use document::{
     Address, Contact, CustomEntry, CvDocument, EducationEntry, Entry, EntryKind, ExperienceEntry,

@@ -7,6 +7,10 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, Error)]
 pub enum Error {
+    #[error(
+        "no `.cac/settings.json` here or in a parent folder; run `cac new` to start a CV project"
+    )]
+    NoProject,
     #[error("{0}")]
     Io(#[from] std::io::Error),
     #[error("{0}")]

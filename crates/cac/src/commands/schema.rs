@@ -21,12 +21,7 @@ pub enum SyncStatus {
 
 pub fn run() -> Result<()> {
     let project = crate::project::Project::discover(Path::new("."))?;
-    let Some(settings) = project.settings_path else {
-        return Err(crate::error::Error::Message(
-            "no `.cac/settings.json` here or in a parent folder; run `cac new` to start a CV project"
-                .into(),
-        ));
-    };
+    let settings = project.settings_file()?.to_path_buf();
     let (path, status) = sync(&project.root)?;
     print_status(&path, status);
     print_result("valid", &settings);

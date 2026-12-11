@@ -549,12 +549,16 @@ fn parse_tag_values(value: &str) -> TagSet {
 /// experience entry) are not known, so such prose stays prose instead of
 /// vanishing into an open field or erroring. `body`/`content` are model
 /// spellings for directive-carried prose, never field lines.
-fn entry_key_known(default_kind: &str) -> impl Fn(&str) -> bool + '_ {
+///
+/// A theme's own component reads fields cac does not know, so under it every
+/// `Key: value` line is a field: the theme's `theme.toml` lists the keys.
+fn entry_key_known(default_kind: &str, component: bool) -> impl Fn(&str) -> bool + '_ {
     move |key: &str| {
         if matches!(key, "body" | "content") {
             return false;
         }
-        core_field(key).is_some_and(|field| field.applies_to_entry_kind_name(default_kind))
+        component
+            || core_field(key).is_some_and(|field| field.applies_to_entry_kind_name(default_kind))
     }
 }
 
@@ -715,8 +719,11 @@ pub(super) fn map(blocks: Vec<Block>, info: &mut MapInfo) -> Result<Mapped, Pars
                         .as_ref()
                         .map(|active| super::default_entry_kind(&active.kind))
                         .unwrap_or("custom");
+                    let component = section
+                        .as_ref()
+                        .is_some_and(|active| !cac_core::is_native_kind(&active.kind));
                     if let Some(lines) =
-                        field_block(&raw, line, entry_key_known(default_kind), false)
+                        field_block(&raw, line, entry_key_known(default_kind, component), false)
                     {
                         for block_line in lines {
                             match block_line {

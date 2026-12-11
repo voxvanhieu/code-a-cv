@@ -91,9 +91,10 @@ and [example projects](docs/examples/README.md) for complete CVs and rendered re
 ## Choose or create a theme
 
 The `classic` theme is included. Follow [using themes](docs/authoring/themes.md)
-to find, install, and select another design.
+to find and install another design, then switch to it with `cac theme use NAME`.
 
 To create your own, use `cac theme init`, `cac theme test`, and `cac theme pack`.
+A theme's `theme.toml` holds its details, style values, and any components it adds.
 The [theme contribution guide](themes/README.md) explains the workflow;
 the [shared theme contract](docs/development/shared-theme-contract.md) defines the
 rendering requirements.

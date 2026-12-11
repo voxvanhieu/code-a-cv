@@ -116,3 +116,23 @@ fn heading_attributes_report_mistakes_with_their_line() {
     let cv = markdown("# Ada\n\n## Notes {draft}\n");
     assert_eq!(cv.sections[0].title, "Notes {draft}");
 }
+
+#[test]
+fn a_theme_component_reads_every_key_as_a_field() {
+    let cv = markdown(
+        "# Ada\n\n## Numbers {.metrics .custom}\n\n### Latency\nValue: 40%\nLabel: lower p99\n\n- measured in 2024\n\n## Notes\n\n### Aside\nValue: stays prose\n",
+    );
+    let entry = &cv.sections[0].entries[0];
+    assert_eq!(
+        entry.fields.get("value"),
+        Some(&cac_core::FieldValue::Text("40%".into()))
+    );
+    assert_eq!(
+        entry.fields.get("label"),
+        Some(&cac_core::FieldValue::Text("lower p99".into()))
+    );
+    // A native custom section keeps unknown keys as prose, as before.
+    let aside = &cv.sections[1].entries[0];
+    assert!(aside.fields.is_empty(), "{aside:?}");
+    assert_eq!(markdown(&cac_io::to_markdown(&cv)), cv);
+}

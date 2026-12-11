@@ -415,6 +415,28 @@ pub struct ThemeManifest {
     /// What a form template demands; universal themes leave this absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub requires: Option<Requires>,
+    /// The theme's own components, by the name a CV writes in
+    /// `{.name}`. Native components (`experience`, `skills`, …) need no
+    /// entry: every theme renders them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub components: BTreeMap<String, ComponentSpec>,
+}
+
+/// A component the theme adds: the fields its entries read and the Typst
+/// file that draws a section of it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ComponentSpec {
+    /// What the component shows, for `cac theme` listings and docs.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    /// The `Key: value` fields an entry may carry, lowercase. `cac check`
+    /// notes keys the component does not read.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fields: Vec<String>,
+    /// A `.typ` file in the theme, relative to `theme.toml`, that exports
+    /// `render(ctx, section)`.
+    pub render: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -425,6 +447,9 @@ pub struct ThemeMeta {
     pub description: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub author: String,
+    /// The author's web page, `http` or `https`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author_url: Option<String>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub license: String,
     /// The built-in family (`classic`, `sidebar`, `table`, `compact`) or

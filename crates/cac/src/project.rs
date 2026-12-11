@@ -90,6 +90,20 @@ impl Project {
         self.path(DIR)
     }
 
+    /// The settings file, or the error that says how to start a project.
+    pub fn settings_file(&self) -> Result<&Path> {
+        self.settings_path.as_deref().ok_or(Error::NoProject)
+    }
+
+    /// What a render needs to find this project's themes, with `settings`.
+    pub fn render_options(&self, settings: cac_render::Settings) -> cac_render::RenderOptions {
+        cac_render::RenderOptions {
+            project_dir: Some(self.cac_dir()),
+            user_dir: user_dir(),
+            settings,
+        }
+    }
+
     /// A path inside the project, spelled without a leading `./`.
     pub fn path(&self, relative: &str) -> PathBuf {
         if self.root == Path::new(".") {
@@ -98,6 +112,13 @@ impl Project {
             self.root.join(relative)
         }
     }
+}
+
+/// The user's own `.cac` folder, whose `themes/` every project can use.
+pub fn user_dir() -> Option<PathBuf> {
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+        .map(PathBuf::from)
+        .map(|path| path.join(DIR))
 }
 
 /// The folder a CV path lives in, as a start for [`Project::discover`].

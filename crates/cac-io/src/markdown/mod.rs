@@ -95,50 +95,13 @@ fn default_entry_kind(kind: &SectionKind) -> &'static str {
     }
 }
 
-/// The native components every theme renders, by the name a CV uses for
-/// them in `{.component}` or as a section id.
-pub const NATIVE_COMPONENTS: [&str; 8] = [
-    "experience",
-    "education",
-    "projects",
-    "publications",
-    "skills",
-    "languages",
-    "references",
-    "custom",
-];
-
-/// The model kind for a component name: a native component, or a theme's
-/// own component carried by name.
-pub fn component_kind(name: &str) -> SectionKind {
-    match name {
-        "experience" => SectionKind::Experience,
-        "education" => SectionKind::Education,
-        "projects" => SectionKind::Projects,
-        "publications" => SectionKind::Publications,
-        "skills" => SectionKind::Skills,
-        "languages" => SectionKind::Named("language".into()),
-        "references" => SectionKind::Named("reference".into()),
-        "custom" => SectionKind::Custom,
-        other => SectionKind::Named(other.into()),
-    }
-}
-
-/// The component name a kind is written as; the inverse of
-/// [`component_kind`].
-pub fn component_name(kind: &SectionKind) -> &str {
-    match kind {
-        SectionKind::Named(value) if value == "language" => "languages",
-        SectionKind::Named(value) if value == "reference" => "references",
-        other => other.as_str(),
-    }
-}
+pub use cac_core::{component_kind, component_name};
 
 /// The component a section uses when it names none: the native component
 /// its id names, or `custom`. The title never decides, so a CV reads the
 /// same in any language.
 pub fn default_section_kind(id: &str) -> SectionKind {
-    if NATIVE_COMPONENTS.contains(&id) {
+    if cac_core::is_native_component(id) {
         component_kind(id)
     } else {
         SectionKind::Custom

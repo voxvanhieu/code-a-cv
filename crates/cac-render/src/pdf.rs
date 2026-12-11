@@ -63,6 +63,10 @@ pub enum RenderError {
     },
     #[error("could not load theme font `{path}`")]
     ThemeFont { path: String },
+    /// A `theme.toml` that does not parse or names something wrong; the
+    /// message starts with the file and line.
+    #[error("{0}")]
+    ThemeManifest(String),
     #[error("Typst compilation failed: {0}")]
     Compile(String),
     #[error("PDF export failed: {0}")]
@@ -118,13 +122,32 @@ pub fn render_pdf_with_options(
     render_pdf_document(cv, options).map(|(pdf, _)| pdf)
 }
 
-pub(crate) fn render_pdf_document(
-    cv: &CvDocument,
-    options: &RenderOptions,
-) -> Result<(RenderedPdf, PagedDocument), RenderError> {
+/// Everything a PDF render needs before Typst runs: the theme, its
+/// manifest, the resolved style, and the world serving it all.
+struct Prepared {
+    world: CacWorld,
+    theme_name: String,
+    source: ThemeSource,
+    profile_name: String,
+}
+
+fn prepare(cv: &CvDocument, options: &RenderOptions) -> Result<Prepared, RenderError> {
     let settings = Settings::validate(options.settings.clone())?;
     let theme_name = settings.theme_name().to_owned();
     let resolved = resolve_theme(&theme_name, options)?;
+    let manifest = match &resolved.directory {
+        Some(directory) => crate::theme::read_theme_manifest(directory, &theme_name)?,
+        None => None,
+    };
+    let components = manifest
+        .as_ref()
+        .map(|manifest| manifest.components.clone())
+        .unwrap_or_default();
+    let declared = manifest.as_ref().map(|_| &components);
+    let (cv, notes) = crate::theme::resolve_components(cv, &theme_name, declared);
+    for note in &notes {
+        eprintln!("NOTE {note}");
+    }
     let mut render_settings = settings;
     render_settings.root = None;
     render_settings.naming = None;
@@ -139,10 +162,19 @@ pub(crate) fn render_pdf_document(
     }
     let family = (theme_name == "classic" && !theme_uses_components)
         .then(crate::style::legacy::classic_family);
+    // The theme layer: the family's values, then the theme's own
+    // `[style]`; the user's settings still win over both.
+    let theme_layer = match (family, manifest.as_ref()) {
+        (family, Some(manifest)) => Some(crate::style::resolve::overlay(
+            &family.unwrap_or_default(),
+            &manifest.style,
+        )),
+        (family, None) => family,
+    };
     let (style_sheet, advisories) =
-        crate::style::resolve::resolve_layered(family.as_ref(), &shimmed).map_err(|error| {
-            RenderError::Settings(crate::settings::SettingsError::Style(error.to_string()))
-        })?;
+        crate::style::resolve::resolve_layered(theme_layer.as_ref(), &shimmed).map_err(
+            |error| RenderError::Settings(crate::settings::SettingsError::Style(error.to_string())),
+        )?;
     for advisory in &advisories {
         eprintln!("NOTE {}", advisory.message);
     }
@@ -151,7 +183,7 @@ pub(crate) fn render_pdf_document(
         project_root(options).as_deref(),
     )?;
     // The view carries display strings, so it needs the sheet's locale.
-    let view = crate::view::render_view_with_locale(cv, &style_sheet.locale)?;
+    let view = crate::view::render_view_with_locale(&cv, &style_sheet.locale)?;
     let world = CacWorld::new(
         WorldInputs {
             json: view,
@@ -162,12 +194,31 @@ pub(crate) fn render_pdf_document(
             // clobber the family values beneath them.
             settings_style: serde_json::to_vec(&renderer_style_json(&shimmed.style))?,
             document_date: document_date_json(&render_settings),
+            components: crate::theme::component_registry(&components),
         },
         &render_settings,
         &resolved,
         assets,
         options.project_dir.clone(),
     )?;
+    Ok(Prepared {
+        world,
+        theme_name,
+        source: resolved.source,
+        profile_name: cv.profile.name.clone(),
+    })
+}
+
+pub(crate) fn render_pdf_document(
+    cv: &CvDocument,
+    options: &RenderOptions,
+) -> Result<(RenderedPdf, PagedDocument), RenderError> {
+    let Prepared {
+        world,
+        theme_name,
+        source,
+        profile_name,
+    } = prepare(cv, options)?;
     let warned = typst::compile::<PagedDocument>(&world);
     let document = warned
         .output
@@ -180,7 +231,7 @@ pub(crate) fn render_pdf_document(
     let standards = PdfStandards::new(&[PdfStandard::A_2b])
         .map_err(|error| RenderError::Pdf(format!("{error:?}")))?;
     let pdf_options = PdfOptions {
-        ident: Smart::Custom(format!("cac:{}", cv.profile.name)),
+        ident: Smart::Custom(format!("cac:{profile_name}")),
         creator: Smart::Custom(Some(format!("cac {}", env!("CARGO_PKG_VERSION")))),
         timestamp: Some(Timestamp::new_utc(
             Datetime::from_ymd_hms(2000, 1, 1, 0, 0, 0).expect("valid pinned timestamp"),
@@ -196,7 +247,7 @@ pub(crate) fn render_pdf_document(
             pages,
             theme: theme_name,
             overflow_pages: overflow.clone(),
-            theme_source: resolved.source,
+            theme_source: source,
         },
         document,
     ))
@@ -206,52 +257,12 @@ pub fn render_pdf_and_preview_with_options(
     cv: &CvDocument,
     options: &RenderOptions,
 ) -> Result<(RenderedPdf, Vec<u8>, u32, u32), RenderError> {
-    let settings = Settings::validate(options.settings.clone())?;
-    let theme_name = settings.theme_name().to_owned();
-    let resolved = resolve_theme(&theme_name, options)?;
-    let mut render_settings = settings;
-    render_settings.root = None;
-    render_settings.naming = None;
-    render_settings.theme = None;
-    render_settings.theme_project = None;
-    let shimmed = crate::style::legacy::shim(&render_settings);
-    let theme_uses_components = theme_exports_components(&resolved, &render_settings, options)?;
-    if theme_uses_components {
-        eprintln!(
-            "NOTE legacy component themes are deprecated; migrate to layout hooks or theme.toml"
-        );
-    }
-    let family = (theme_name == "classic" && !theme_uses_components)
-        .then(crate::style::legacy::classic_family);
-    let (style_sheet, advisories) =
-        crate::style::resolve::resolve_layered(family.as_ref(), &shimmed).map_err(|error| {
-            RenderError::Settings(crate::settings::SettingsError::Style(error.to_string()))
-        })?;
-    for advisory in &advisories {
-        eprintln!("NOTE {}", advisory.message);
-    }
-    let assets = collect_assets(
-        cv.profile.photo.as_deref(),
-        project_root(options).as_deref(),
-    )?;
-    // The view carries display strings, so it needs the sheet's locale.
-    let view = crate::view::render_view_with_locale(cv, &style_sheet.locale)?;
-    let world = CacWorld::new(
-        WorldInputs {
-            json: view,
-            settings: serde_json::to_vec(&render_settings)?,
-            style: serde_json::to_vec_pretty(&style_sheet)?,
-            // Sparse: only the keys settings set, with lengths already in
-            // the (value, unit) form the bridge reads. Unset keys must not
-            // clobber the family values beneath them.
-            settings_style: serde_json::to_vec(&renderer_style_json(&shimmed.style))?,
-            document_date: document_date_json(&render_settings),
-        },
-        &render_settings,
-        &resolved,
-        assets,
-        options.project_dir.clone(),
-    )?;
+    let Prepared {
+        world,
+        theme_name,
+        source,
+        profile_name,
+    } = prepare(cv, options)?;
     let document = typst::compile::<PagedDocument>(&world)
         .output
         .map_err(|errors| RenderError::Compile(format_diagnostics(&world, &errors)))?;
@@ -281,7 +292,7 @@ pub fn render_pdf_and_preview_with_options(
     let standards = PdfStandards::new(&[PdfStandard::A_2b])
         .map_err(|error| RenderError::Pdf(format!("{error:?}")))?;
     let pdf_options = PdfOptions {
-        ident: Smart::Custom(format!("cac:{}", cv.profile.name)),
+        ident: Smart::Custom(format!("cac:{profile_name}")),
         creator: Smart::Custom(Some(format!("cac {}", env!("CARGO_PKG_VERSION")))),
         timestamp: Some(Timestamp::new_utc(
             Datetime::from_ymd_hms(2000, 1, 1, 0, 0, 0).expect("valid pinned timestamp"),
@@ -302,7 +313,7 @@ pub fn render_pdf_and_preview_with_options(
             pages,
             theme: theme_name,
             overflow_pages: overflow.clone(),
-            theme_source: resolved.source,
+            theme_source: source,
         },
         jpeg,
         width,
@@ -329,6 +340,7 @@ fn theme_exports_components(
             style: b"{}".to_vec(),
             settings_style: b"{}".to_vec(),
             document_date: "null".into(),
+            components: crate::theme::component_registry(&Default::default()),
         },
         settings,
         resolved,
@@ -364,14 +376,17 @@ fn searched_list(searched: &[PathBuf]) -> String {
     }
 }
 
-struct ResolvedTheme {
+pub(crate) struct ResolvedTheme {
     source_text: Option<String>,
-    source: ThemeSource,
-    directory: Option<PathBuf>,
+    pub(crate) source: ThemeSource,
+    pub(crate) directory: Option<PathBuf>,
     embedded_source: Option<&'static str>,
 }
 
-fn resolve_theme(name: &str, options: &RenderOptions) -> Result<ResolvedTheme, RenderError> {
+pub(crate) fn resolve_theme(
+    name: &str,
+    options: &RenderOptions,
+) -> Result<ResolvedTheme, RenderError> {
     validate_theme_name(name)?;
     let mut searched = Vec::new();
     for (root, source) in [
@@ -539,6 +554,8 @@ struct WorldInputs {
     style: Vec<u8>,
     settings_style: Vec<u8>,
     document_date: String,
+    /// `/.cac/component-registry.typ`: the theme's components, generated.
+    components: String,
 }
 
 struct CacWorld {
@@ -644,6 +661,7 @@ impl CacWorld {
                 style: inputs.style,
                 settings_style: inputs.settings_style,
                 document_date: inputs.document_date,
+                components: inputs.components,
             },
             document_date_value: document_date,
             project_cac,
@@ -683,7 +701,10 @@ impl CacWorld {
         let path = id.vpath().get_without_slash();
         let shown = match (&self.theme.directory, path.strip_prefix(".cac/")) {
             (Some(directory), Some(relative))
-                if !matches!(relative, "base.typ" | "style.typ" | "layout.typ") =>
+                if !matches!(
+                    relative,
+                    "base.typ" | "style.typ" | "layout.typ" | "component-registry.typ"
+                ) =>
             {
                 directory.join(relative).display().to_string()
             }
@@ -721,6 +742,9 @@ impl World for CacWorld {
             ".cac/base.typ" => self.bridge_file("base.typ", BASE_TYP)?,
             ".cac/style.typ" => self.bridge_file("style.typ", STYLE_TYP)?,
             ".cac/layout.typ" => self.bridge_file("layout.typ", LAYOUT_TYP)?,
+            ".cac/component-registry.typ" => {
+                Bytes::new(self.inputs.components.clone().into_bytes())
+            }
             ".cac/theme.typ" if self.theme.directory.is_none() => Bytes::new(
                 self.theme
                     .embedded_source
