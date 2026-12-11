@@ -114,15 +114,14 @@ See the [development guide](docs/development/README.md) for architecture, detail
 
 ## 4. Check your work
 
-For code or theme changes, run the same quality checks as CI:
+For code or theme changes, format the code, then run the CI checks locally before you push:
 
 ```console
 $ cargo fmt --all
-$ cargo fmt --all --check
-$ bash scripts/tests/test_release_resolution.sh
-$ cargo test --workspace --all-features --locked
-$ cargo clippy --workspace --all-features --all-targets --locked -- -D warnings
+$ bash scripts/ci-local.sh
 ```
+
+The script runs what CI runs on Linux: the theme contribution check against `origin/main` (use `--base BRANCH` for a pull request into another branch), `cargo fmt --check`, the release-resolution script, the tests, clippy with `-D warnings`, and the formatter fixed point once `npm ci` has installed its tools. It ends with `PASS` or with the steps that failed. The Windows, macOS, and release-packaging jobs still run only in CI.
 
 For prose-only edits, preview the Markdown and check links and examples. Rust checks are not needed unless you also change code or executable examples. If you cannot run a relevant check, say so in the PR and include any error output; you can still ask for help.
 

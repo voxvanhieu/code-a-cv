@@ -150,14 +150,24 @@ Format code during development with:
 $ cargo fmt --all
 ```
 
-Before opening a pull request, run the same quality checks as CI:
+Before you push, run the CI checks locally:
 
 ```console
-$ cargo fmt --all --check
-$ bash scripts/tests/test_release_resolution.sh
-$ cargo test --workspace --all-features --locked
-$ cargo clippy --workspace --all-features --all-targets --locked -- -D warnings
+$ bash scripts/ci-local.sh
 ```
+
+It mirrors the Linux jobs in `.github/workflows/ci.yaml`:
+
+| Step | Command |
+|---|---|
+| Theme contribution check | `bash scripts/check-theme-contribution.sh BASE HEAD`; changes under `themes/` must not include other files |
+| Format | `cargo fmt --all --check` |
+| Release resolution | `bash scripts/tests/test_release_resolution.sh` |
+| Tests | `cargo test --workspace --all-features --locked` |
+| Lint | `cargo clippy --workspace --all-features --all-targets --locked -- -D warnings` |
+| Formatter fixed point | `bash scripts/tests/test_formatter_fixed_point.sh`, after `npm ci` |
+
+Pass `--base BRANCH` when the pull request goes into a branch other than `main`, and `--quick` to skip the release-resolution and formatter scripts while you iterate. To lint for another platform too, set `CAC_CI_TARGETS="x86_64-pc-windows-msvc"`; that needs `rustup target add` for the target and a C toolchain for it, because some dependencies compile C. The Windows and macOS jobs otherwise run only in CI, so write tests that build paths with `Path::join` and compare them with `/` and `\` folded together.
 
 Build and smoke-test an optimized local binary when changing dependencies, rendering, packaging, or startup behavior:
 
