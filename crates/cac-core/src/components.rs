@@ -102,4 +102,13 @@ mod tests {
         }
         assert!(!is_native_kind(&component_kind("metrics")));
     }
+
+    #[test]
+    fn a_theme_component_keeps_its_own_name() {
+        let kind = component_kind("metrics");
+        assert_eq!(kind, SectionKind::Named("metrics".into()));
+        assert_eq!(component_name(&kind), "metrics");
+        assert!(!is_native_component("metrics"));
+        assert!(!is_native_component("Experience"));
+    }
 }

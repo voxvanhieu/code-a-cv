@@ -315,3 +315,18 @@ fn entry_kind_enum_still_accepts_legacy_kinds() {
     let entry = &document.sections[0].entries[0];
     assert!(matches!(entry.kind, EntryKind::Experience(_)));
 }
+
+#[test]
+fn removing_an_open_field_returns_its_value_and_keeps_the_order() {
+    let mut fields = FieldMap::default();
+    fields.insert("Pronouns", FieldValue::Text("she/her".into()));
+    fields.insert("github", FieldValue::Text("ada".into()));
+    fields.insert("ORCID", FieldValue::Text("0000".into()));
+    assert_eq!(
+        fields.remove("GitHub"),
+        Some(FieldValue::Text("ada".into()))
+    );
+    assert_eq!(fields.remove("github"), None);
+    let keys: Vec<_> = fields.iter().map(|field| field.key.as_str()).collect();
+    assert_eq!(keys, ["pronouns", "orcid"]);
+}
