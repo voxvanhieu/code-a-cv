@@ -169,6 +169,14 @@ impl CvFolder {
                     error: other,
                 },
             })?;
+        for (source, line, key, value) in &assembly.overrides {
+            cac_io::replace_profile_field(&mut cv, key, value, *line).map_err(|error| {
+                Error::SourceParse {
+                    path: sources.paths[*source].clone(),
+                    error,
+                }
+            })?;
+        }
         let notes = assembly.shape(&mut cv, &sources)?;
         Ok((cv, notes))
     }
@@ -221,6 +229,9 @@ struct Assembly {
     dropped_by: BTreeMap<String, usize>,
     order: Option<(usize, Vec<String>)>,
     tags: Option<(usize, Vec<String>)>,
+    /// Profile keys variants set, applied after parsing so they replace
+    /// the main CV's values: (source, line, key, value).
+    overrides: Vec<(usize, usize, String, String)>,
 }
 
 impl Assembly {
@@ -242,6 +253,7 @@ impl Assembly {
                     return Err(located(path, at, &format!("invalid front matter: {error}")));
                 }
             };
+            let mut contributed = false;
             for (key, value) in mapping {
                 let name = key.as_str().map(str::to_ascii_lowercase);
                 match name.as_deref() {
@@ -257,12 +269,32 @@ impl Assembly {
                     Some("tags") => {
                         self.tags = Some((source, id_list(path, line, "tags", &value)?));
                     }
+                    // A variant's profile keys replace what the main CV
+                    // says, in its front matter or under its name.
+                    Some(other) if !root && !matches!(other, "locale" | "packs") => {
+                        let value = front_value(path, line, other, &value)?;
+                        self.overrides
+                            .retain(|(_, _, key, _)| key.as_str() != other);
+                        self.overrides.push((source, line, other.to_owned(), value));
+                    }
+                    Some(declaration @ ("locale" | "packs")) => {
+                        let declaration = Value::String(declaration.to_owned());
+                        self.front.retain(|key, _| {
+                            key.as_str().map(str::to_ascii_lowercase).as_deref()
+                                != declaration.as_str()
+                        });
+                        self.front.insert(declaration, value);
+                        contributed = true;
+                    }
                     _ => {
                         self.front.insert(key, value);
+                        contributed = true;
                     }
                 }
             }
-            self.front_sources.push((source, raw, line));
+            if contributed || root {
+                self.front_sources.push((source, raw, line));
+            }
         }
         if root || !body.trim().is_empty() {
             self.body = Some((source, body, body_line));
@@ -618,6 +650,21 @@ fn id_list(path: &Path, line: usize, key: &str, value: &Value) -> Result<Vec<Str
                 })
         })
         .collect()
+}
+
+/// A variant's profile value as text; null or empty removes the field.
+fn front_value(path: &Path, line: usize, key: &str, value: &Value) -> Result<String> {
+    match value {
+        Value::Null => Ok(String::new()),
+        Value::String(text) => Ok(text.clone()),
+        Value::Number(number) => Ok(number.to_string()),
+        Value::Bool(flag) => Ok(flag.to_string()),
+        _ => Err(located(
+            path,
+            line,
+            &format!("front matter `{key}` must be a scalar value"),
+        )),
+    }
 }
 
 fn located(path: &Path, line: usize, message: &str) -> Error {

@@ -382,3 +382,24 @@ fn split_refuses_unknown_sections_and_existing_files() {
     );
     assert!(!project.path().join("experience.md").exists());
 }
+
+#[test]
+fn a_variant_front_matter_key_replaces_the_main_cv_field() {
+    let project = project(&[
+        ("cv.md", MAIN),
+        ("experience.md", EXPERIENCE),
+        (
+            "backend/cv.md",
+            "---\nEmail: backend@example.com\nheadline: Backend engineer\n---\n",
+        ),
+        ("backend/quiet/cv.md", "---\nemail:\n---\n"),
+    ]);
+    let root = explain(project.path(), &[]);
+    assert_eq!(root["profile"]["email"], "ada@example.com");
+    let backend = explain(project.path(), &["backend"]);
+    assert_eq!(backend["profile"]["email"], "backend@example.com");
+    assert_eq!(backend["profile"]["headline"], "Backend engineer");
+    let quiet = explain(project.path(), &["backend/quiet"]);
+    assert!(quiet["profile"].get("email").is_none(), "{quiet}");
+    assert_eq!(quiet["profile"]["headline"], "Backend engineer");
+}

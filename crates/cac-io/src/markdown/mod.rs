@@ -119,6 +119,20 @@ pub fn valid_name(name: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
+/// Set a profile field the way a front matter key does, replacing the value
+/// the CV gives it: how a CV variant changes the main CV's `Email:` or
+/// `headline`. An empty value removes the field. Errors name `line`.
+pub fn replace_profile_field(
+    cv: &mut CvDocument,
+    key: &str,
+    value: &str,
+    line: usize,
+) -> Result<(), ParseError> {
+    entries::replace_profile_field(&mut cv.profile, key, value, line)?;
+    crate::codec::normalize(cv);
+    crate::validate(cv)
+}
+
 /// The id a `## ` heading gives its section: its `#id`, or the slug of
 /// its title.
 pub fn heading_section_id(text: &str) -> Option<String> {

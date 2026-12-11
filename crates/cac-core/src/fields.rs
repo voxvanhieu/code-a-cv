@@ -524,6 +524,13 @@ impl FieldMap {
         }
     }
 
+    /// Remove a field, returning its value.
+    pub fn remove(&mut self, key: &str) -> Option<FieldValue> {
+        let key = normalize_key(key);
+        let at = self.fields.iter().position(|field| field.key == key)?;
+        Some(self.fields.remove(at).value)
+    }
+
     pub fn get(&self, key: &str) -> Option<&FieldValue> {
         let key = &normalize_key(key);
         self.fields

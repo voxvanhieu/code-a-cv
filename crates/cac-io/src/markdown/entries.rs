@@ -1019,6 +1019,36 @@ pub(super) fn apply_profile_field(
     Ok(())
 }
 
+/// Set a profile field, replacing the value it has; an empty value removes
+/// it. A `contact` replaces every contact.
+pub(super) fn replace_profile_field(
+    profile: &mut Profile,
+    key: &str,
+    value: &str,
+    line: usize,
+) -> Result<(), ParseError> {
+    match normalize_key(key).as_str() {
+        "email" => profile.email = None,
+        "phone" => profile.phone = None,
+        "location" => profile.location = None,
+        "website" => profile.website = None,
+        "summary" => profile.summary = None,
+        "photo" => profile.photo = None,
+        "headline" => profile.headline = None,
+        "address" => profile.address = None,
+        "contact" => {
+            profile.contacts.clear();
+            if value.is_empty() {
+                return Ok(());
+            }
+        }
+        other => {
+            profile.fields.remove(other);
+        }
+    }
+    apply_profile_field(profile, key, value, line)
+}
+
 fn inline_plain(value: &str, line: usize) -> Result<String, ParseError> {
     Ok(inline(value, line)?.plain())
 }

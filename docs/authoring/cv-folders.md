@@ -56,8 +56,11 @@ then its own files. In a variant folder:
 
 - A section file replaces the section with the same id, whether the main CV
   has it in a file or inline, in the same place. A new id adds a section.
-- A file with the main CV's name (`cv.md`) changes the front matter key by
-  key. If it has a body, that body replaces the main CV's body, with its own
+- A file with the main CV's name (`cv.md`) changes the header key by key:
+  `email: backend@example.com` in its front matter replaces the main CV's
+  email, whether the main CV sets it in front matter or as an `Email:` line
+  under the name, and `email:` with no value removes it. If the file has a
+  body, that body replaces the main CV's body, with its own
   `{{placeholders}}`.
 - Front matter can also shape the result:
 
