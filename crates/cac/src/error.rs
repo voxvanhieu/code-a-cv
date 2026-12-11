@@ -23,6 +23,16 @@ pub enum Error {
     Yaml(#[from] serde_yaml_ng::Error),
     #[error("could not serialize TOML: {0}")]
     Toml(#[from] toml::ser::Error),
+    #[error(
+        "CV file `{}` was not found; run `cac init` to start one here, or pass the path to your CV",
+        .0.display()
+    )]
+    InputMissing(PathBuf),
+    #[error("could not read `{}`: {source}", path.display())]
+    Input {
+        path: PathBuf,
+        source: std::io::Error,
+    },
     #[error("{0} already exists; use --force to replace it")]
     Exists(PathBuf),
     #[error("{0} is reserved for theme settings; choose another CV output path")]

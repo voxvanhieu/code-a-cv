@@ -88,7 +88,6 @@ pub fn run(args: Args) -> Result<()> {
     } else {
         current_directory.clone()
     };
-    schema::sync_and_report(&schema_project)?;
     let settings = settings_path
         .as_deref()
         .map(cac_render::Settings::from_path)
@@ -107,6 +106,9 @@ pub fn run(args: Args) -> Result<()> {
         )
     });
     let cv = read_cv(&input, args.input_format)?;
+    // Only once there is a CV to build: a mistyped command in an empty
+    // folder must not leave a .cac directory behind.
+    schema::sync_and_report(&schema_project)?;
     let mut stem = settings
         .naming
         .as_deref()

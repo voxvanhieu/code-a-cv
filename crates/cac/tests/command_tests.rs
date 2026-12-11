@@ -1677,3 +1677,23 @@ fn legacy_theme_notice_follows_the_exported_value_not_the_source_text() {
         .success()
         .stderr(predicates::str::contains(notice));
 }
+
+#[test]
+fn a_missing_cv_names_the_file_and_suggests_init_without_side_effects() {
+    let directory = tempdir().unwrap();
+    for args in [vec!["check"], vec!["build"], vec!["fmt", "missing.md"]] {
+        Command::cargo_bin("cac")
+            .unwrap()
+            .current_dir(directory.path())
+            .args(&args)
+            .assert()
+            .failure()
+            .stderr(predicates::str::contains("was not found"))
+            .stderr(predicates::str::contains("cac init"))
+            .stderr(predicates::str::contains("os error").not());
+    }
+    assert!(
+        fs::read_dir(directory.path()).unwrap().next().is_none(),
+        "a failed command leaves the folder empty"
+    );
+}
