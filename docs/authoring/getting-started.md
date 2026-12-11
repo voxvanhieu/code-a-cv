@@ -31,9 +31,23 @@ This imports the supported JSON Resume subset into a new project. Supported
 sections are basics, work, education, and skills. Unsupported fields produce an
 error rather than disappearing. See [conversion](conversion.md) for limitations.
 
+## A project at a glance
+
+```text
+my-cv/
+├── cv.md               your CV
+├── .cac/settings.json  theme, page and naming settings
+└── dist/               what `cac build` writes
+```
+
+As a CV grows, `cac split` gives each section its own file, and a folder
+beside `cv.md` becomes a variant, such as a backend or Vietnamese version. See
+[CV folders and variants](cv-folders.md).
+
 ## Next steps
 
-Run `cac check`, then `cac build`, anywhere inside the project.
+Run `cac check`, then `cac build`, anywhere inside the project. `cac dev`
+rebuilds while you edit, and `cac doctor` says what stops a build.
 Optional formatting uses `cac fmt` to write the project source or
 `cac fmt --dry-run` to check it without writing. See
 [checking and formatting](checking-and-formatting.md) and [building](building.md).

@@ -10,7 +10,8 @@ cd my-cv
 
 This creates a short `cv.md`, `.cac/settings.json`, and an editor schema. Edit the starter with
 your own details using [FieldMark](fieldmark.md), our Markdown style with readable
-fields such as `Kind:`, `Organization:`, and `Period:`. Optional fields can be removed.
+fields such as `Organization:` and `Period:`, and a component such as
+`{.experience}` on a section heading. Optional fields can be removed.
 
 ```sh
 cac check

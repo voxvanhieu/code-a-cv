@@ -3,16 +3,17 @@
 [Usage guide](README.md)
 
 **FieldMark** is Code a CV's Markdown writing style: readable Markdown with
-structured fields such as `Kind:`, `Id:`, and `Organization:`. Keep using `.md`
+structured fields such as `Organization:` and `Period:`. Keep using `.md`
 files and the existing Markdown commands; no special editor is required.
 
 ## Writing FieldMark
 
 1. Use `#` for your name, `##` for sections, and `###` for entries.
-2. Put optional `Field: value` lines immediately below their heading. Below `##`,
-   `Kind:` describes the section and `Id:` gives it a stable identity. Below `###`,
-   `Kind:` selects the entry structure and fields such as `Organization:` supply
-   its details.
+2. Name a section's component at the end of its heading, like
+   `## Experience {.experience}` (see [sections and components](#sections-and-components)).
+   Put optional `Field: value` lines immediately below a heading: below `###`,
+   fields such as `Organization:` supply the entry's details. The longer
+   spelling, `Kind:` and `Id:` lines below the heading, still works.
 3. Insert a blank line before prose or lists. Fields do not resume after it.
 4. Omit fields you do not need. Use supported field names, including the spelling
    `Organization:`; put additional information in prose or bullets.
