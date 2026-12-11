@@ -1,0 +1,41 @@
+[theme]
+name = "classic-blue"
+description = "The classic centered CV with blue headings"
+author = "Code a CV contributors"
+author_url = "https://github.com/voxvanhieu/code-a-cv/graphs/contributors"
+license = "MIT"
+
+[style.fonts]
+body = "New Computer Modern"
+heading = "New Computer Modern"
+
+[style.text]
+size = "10pt"
+
+[style.headings.name]
+size = "24pt"
+color = "accent"
+
+[style.headings.entry]
+size = "10pt"
+color = "accent"
+
+[style.page]
+paper = "us-letter"
+
+[style.page.margin]
+top = "12.7mm"
+right = "12.7mm"
+bottom = "12.7mm"
+left = "12.7mm"
+
+[style.colors]
+accent = "#1f4e79"
+
+[style.header]
+align = "center"
+
+[style.headings.section]
+size = "12pt"
+weight = "regular"
+color = "accent"
