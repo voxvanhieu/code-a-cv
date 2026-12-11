@@ -35,14 +35,21 @@ enum Command {
     )]
     Use(UseArgs),
     /// Create a theme-development project
+    #[command(
+        after_help = "Examples:\n  cac theme init my-theme --author 'Ada Lovelace'\n  cac theme init my-theme --author 'Ada Lovelace' --author-url https://example.com --no-input"
+    )]
     Init(init::Args),
     /// Validate and generate the current theme project
+    #[command(after_help = "Examples:\n  cac theme test\n  cac theme test --shared")]
     Test(test::Args),
     /// Test and package the current theme project
+    #[command(after_help = "Examples:\n  cac theme pack")]
     Pack,
     /// List embedded and installed themes
+    #[command(after_help = "Examples:\n  cac theme list")]
     List,
     /// Search downloadable themes
+    #[command(after_help = "Examples:\n  cac theme search\n  cac theme search blue")]
     Search(SearchArgs),
     /// Show a downloadable theme's metadata
     #[command(after_help = "Examples:\n  cac theme info classic-blue")]

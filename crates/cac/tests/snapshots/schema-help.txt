@@ -6,3 +6,6 @@ Options:
   -h, --help  Print help
 
 The schema is written to .cac/settings.schema.json, then the project's .cac/settings.json is validated.
+
+Examples:
+  cac schema

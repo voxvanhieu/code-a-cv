@@ -5,3 +5,7 @@ Usage: cac theme test [OPTIONS]
 Options:
       --shared  Check the bundled shared-theme content corpus
   -h, --help    Print help
+
+Examples:
+  cac theme test
+  cac theme test --shared

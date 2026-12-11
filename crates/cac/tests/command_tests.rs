@@ -92,6 +92,14 @@ fn help_screens_match_snapshots() {
             &["theme", "remove"][..],
             include_str!("snapshots/theme-remove-help.txt"),
         ),
+        (
+            &["theme", "list"][..],
+            include_str!("snapshots/theme-list-help.txt"),
+        ),
+        (
+            &["theme", "search"][..],
+            include_str!("snapshots/theme-search-help.txt"),
+        ),
     ];
 
     for (arguments, snapshot) in snapshots {

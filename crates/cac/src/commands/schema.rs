@@ -5,7 +5,7 @@ use crate::error::Result;
 use crate::source::print_result;
 
 pub const ABOUT: &str = "Refresh the settings JSON Schema and validate .cac/settings.json";
-pub const AFTER_HELP: &str = "The schema is written to .cac/settings.schema.json, then the project's .cac/settings.json is validated.";
+pub const AFTER_HELP: &str = "The schema is written to .cac/settings.schema.json, then the project's .cac/settings.json is validated.\n\nExamples:\n  cac schema";
 
 /// The schema file, relative to the project root.
 pub const SETTINGS_SCHEMA_FILE: &str = ".cac/settings.schema.json";
