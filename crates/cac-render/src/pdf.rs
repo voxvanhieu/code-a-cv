@@ -1,16 +1,16 @@
-use std::fmt;
+use std::fmt::{self, Write as _};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use cac_core::CvDocument;
 use image::ImageEncoder as _;
 use thiserror::Error;
-use typst::diag::{FileError, FileResult};
+use typst::diag::{FileError, FileResult, Severity, SourceDiagnostic};
 use typst::foundations::{Bytes, Datetime, Duration, Smart};
-use typst::syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot};
+use typst::syntax::{DiagSpan, FileId, RootedPath, Source, VirtualPath, VirtualRoot};
 use typst::text::{Font, FontBook};
 use typst::utils::LazyHash;
-use typst::{Library, LibraryExt, World};
+use typst::{Library, LibraryExt, World, WorldExt as _};
 use typst_kit::fonts::{FontStore, embedded};
 use typst_layout::PagedDocument;
 use typst_pdf::{PdfOptions, PdfStandard, PdfStandards, Timestamp};
@@ -163,7 +163,7 @@ pub(crate) fn render_pdf_document(
     let warned = typst::compile::<PagedDocument>(&world);
     let document = warned
         .output
-        .map_err(|errors| RenderError::Compile(format_diagnostics(&errors)))?;
+        .map_err(|errors| RenderError::Compile(format_diagnostics(&world, &errors)))?;
     let pages = document.pages().len();
     let overflow = crate::diagnostics::overflow_pages(document.pages());
     for page in &overflow {
@@ -181,7 +181,7 @@ pub(crate) fn render_pdf_document(
         ..PdfOptions::default()
     };
     let bytes = typst_pdf::pdf(&document, &pdf_options)
-        .map_err(|errors| RenderError::Pdf(format_diagnostics(&errors)))?;
+        .map_err(|errors| RenderError::Pdf(format_diagnostics(&world, &errors)))?;
     Ok((
         RenderedPdf {
             bytes,
@@ -249,7 +249,7 @@ pub fn render_pdf_and_preview_with_options(
     )?;
     let document = typst::compile::<PagedDocument>(&world)
         .output
-        .map_err(|errors| RenderError::Compile(format_diagnostics(&errors)))?;
+        .map_err(|errors| RenderError::Compile(format_diagnostics(&world, &errors)))?;
     let first_page = document
         .pages()
         .first()
@@ -285,7 +285,7 @@ pub fn render_pdf_and_preview_with_options(
         ..PdfOptions::default()
     };
     let bytes = typst_pdf::pdf(&document, &pdf_options)
-        .map_err(|errors| RenderError::Pdf(format_diagnostics(&errors)))?;
+        .map_err(|errors| RenderError::Pdf(format_diagnostics(&world, &errors)))?;
     let pages = document.pages().len();
     let overflow = crate::diagnostics::overflow_pages(document.pages());
     for page in &overflow {
@@ -430,12 +430,42 @@ fn document_date_json(settings: &Settings) -> String {
     serde_json::to_string(&payload).unwrap_or_else(|_| "{}".into())
 }
 
-fn format_diagnostics<T: fmt::Debug>(diagnostics: &[T]) -> String {
-    diagnostics
-        .iter()
-        .map(|value| format!("{value:?}"))
-        .collect::<Vec<_>>()
-        .join("; ")
+/// Typst diagnostics as `file:line:column: severity: message` lines, with
+/// hints and the call trace beneath, so a theme author sees where a
+/// problem is instead of internal span ids.
+fn format_diagnostics(world: &CacWorld, diagnostics: &[SourceDiagnostic]) -> String {
+    let mut out = String::new();
+    for diagnostic in diagnostics {
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        let severity = match diagnostic.severity {
+            Severity::Error => "error",
+            Severity::Warning => "warning",
+        };
+        match world.locate(diagnostic.span) {
+            Some(location) => {
+                let _ = write!(out, "{location}: {severity}: {}", diagnostic.message);
+            }
+            None => {
+                let _ = write!(out, "{severity}: {}", diagnostic.message);
+            }
+        }
+        // Hints about Typst's own command line do not apply inside cac.
+        for hint in diagnostic
+            .hints
+            .iter()
+            .filter(|hint| !hint.v.contains("--root"))
+        {
+            let _ = write!(out, "\n  hint: {}", hint.v);
+        }
+        for point in &diagnostic.trace {
+            if let Some(location) = world.locate(point.span) {
+                let _ = write!(out, "\n  {location}: {}", point.v);
+            }
+        }
+    }
+    out
 }
 
 /// The generated payloads the world serves, built once before compiling.
@@ -576,6 +606,27 @@ impl CacWorld {
             }
         }
         Ok(Bytes::new(embedded.as_bytes()))
+    }
+
+    /// A span as `path:line:column`, naming the theme's own file on disk
+    /// when the span points into it.
+    fn locate(&self, span: impl Into<DiagSpan>) -> Option<String> {
+        let span = span.into();
+        let id = span.id()?;
+        let range = self.range(span)?;
+        let source = self.source(id).ok()?;
+        let (line, column) = source.lines().byte_to_line_column(range.start)?;
+        let path = id.vpath().get_without_slash();
+        let shown = match (&self.theme.directory, path.strip_prefix(".cac/")) {
+            (Some(directory), Some(relative))
+                if !matches!(relative, "base.typ" | "style.typ" | "layout.typ") =>
+            {
+                directory.join(relative).display().to_string()
+            }
+            (None, Some("theme.typ")) => "theme.typ (embedded)".to_owned(),
+            _ => path.to_owned(),
+        };
+        Some(format!("{shown}:{}:{}", line + 1, column + 1))
     }
 
     fn theme_file(&self, relative: &Path) -> FileResult<Bytes> {

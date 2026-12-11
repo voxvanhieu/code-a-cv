@@ -778,3 +778,37 @@ fn a_hex_heading_color_in_settings_renders_with_every_embedded_theme() {
         assert!(rendered.bytes.starts_with(b"%PDF-"));
     }
 }
+
+#[test]
+fn theme_errors_name_the_theme_file_and_line() {
+    let directory = tempdir().unwrap();
+    let theme = directory.path().join("themes/broken");
+    fs::create_dir_all(&theme).unwrap();
+    fs::write(
+        theme.join("theme.typ"),
+        "// a broken header hook\n#let theme = (layout: (family: \"classic\", header: (ctx) => missing-value))\n",
+    )
+    .unwrap();
+    let cv = parse(STARTER_MARKDOWN, InputFormat::Markdown).unwrap();
+    let error = render_pdf_with_options(
+        &cv,
+        &RenderOptions {
+            project_dir: Some(directory.path().into()),
+            settings: Settings {
+                theme: Some("broken".into()),
+                ..Settings::default()
+            },
+            ..RenderOptions::default()
+        },
+    )
+    .unwrap_err()
+    .to_string();
+    let expected = format!("{}:2:", theme.join("theme.typ").display());
+    assert!(error.contains(&expected), "{error}");
+    assert!(
+        error.contains("error: unknown variable: missing-value"),
+        "{error}"
+    );
+    assert!(!error.contains("SourceDiagnostic"), "{error}");
+    assert!(!error.contains("--root"), "{error}");
+}
