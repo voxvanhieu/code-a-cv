@@ -136,3 +136,62 @@ fn a_theme_component_reads_every_key_as_a_field() {
     assert!(aside.fields.is_empty(), "{aside:?}");
     assert_eq!(markdown(&cac_io::to_markdown(&cv)), cv);
 }
+
+#[test]
+fn a_heading_takes_the_id_its_file_gives_it() {
+    use cac_io::heading_with_id;
+    assert_eq!(
+        heading_with_id("Experience", "experience").unwrap(),
+        "Experience {#experience}"
+    );
+    assert_eq!(
+        heading_with_id("Kinh nghiệm {.experience}", "experience").unwrap(),
+        "Kinh nghiệm {.experience #experience}"
+    );
+    assert_eq!(
+        heading_with_id("Results {.metrics .custom #results}", "results").unwrap(),
+        "Results {.metrics .custom #results}"
+    );
+    assert!(
+        heading_with_id("Talks {#speaking}", "talks")
+            .unwrap_err()
+            .contains("names its section `#speaking`, but the file name makes it `talks`")
+    );
+}
+
+#[test]
+fn a_heading_section_id_is_its_own_or_its_title_slug() {
+    use cac_io::heading_section_id;
+    assert_eq!(
+        heading_section_id("Work History {.experience}").as_deref(),
+        Some("work-history")
+    );
+    assert_eq!(
+        heading_section_id("Kỹ năng {#skills}").as_deref(),
+        Some("skills")
+    );
+    assert_eq!(heading_section_id("Skills").as_deref(), Some("skills"));
+}
+
+#[test]
+fn replacing_a_profile_field_swaps_or_removes_its_value() {
+    let mut cv = markdown(
+        "# Ada Lovelace\nEmail: ada@example.com\nContact: [GitHub](https://github.com/ada)\nPronouns: she/her\n\n## Skills\n\n- Rust\n",
+    );
+    cac_io::replace_profile_field(&mut cv, "EMAIL", "lovelace@example.com", 2).unwrap();
+    assert_eq!(cv.profile.email.as_deref(), Some("lovelace@example.com"));
+    cac_io::replace_profile_field(&mut cv, "email", "", 2).unwrap();
+    assert_eq!(cv.profile.email, None);
+    cac_io::replace_profile_field(&mut cv, "contact", "[Site](https://ada.dev)", 2).unwrap();
+    assert_eq!(cv.profile.contacts.len(), 1);
+    assert_eq!(cv.profile.contacts[0].label, "Site");
+    cac_io::replace_profile_field(&mut cv, "pronouns", "they/them", 2).unwrap();
+    assert_eq!(
+        cv.profile.fields.get("pronouns"),
+        Some(&cac_core::FieldValue::Text("they/them".into()))
+    );
+    cac_io::replace_profile_field(&mut cv, "headline", "Engineer", 2).unwrap();
+    assert_eq!(cv.profile.headline.as_deref(), Some("Engineer"));
+    let error = cac_io::replace_profile_field(&mut cv, "website", "not a url", 7).unwrap_err();
+    assert!(error.to_string().contains("line 7"), "{error}");
+}
