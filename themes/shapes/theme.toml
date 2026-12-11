@@ -10,3 +10,7 @@ accent = "#2d5a7a"
 
 [style.fonts]
 body = "New Computer Modern"
+
+[layout.regions]
+sidebar = ["skills", "language", "reference"]
+main = ["*"]
