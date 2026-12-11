@@ -463,3 +463,19 @@ fn split_keeps_windows_line_endings() {
         "## Skills {.skills}\r\n\r\n- Rust, Go\r\n"
     );
 }
+
+#[test]
+fn build_all_refuses_two_variants_with_one_artifact_name() {
+    let project = project(&[
+        ("cv.md", MAIN),
+        ("experience.md", EXPERIENCE),
+        ("backend-senior/skills.md", SKILLS),
+        ("backend/senior/skills.md", SKILLS),
+    ]);
+    let message = error(project.path(), &["build", "--all", "--format", "html"]);
+    assert!(
+        message.contains("variants `backend/senior` and `backend-senior` would both write `cv-backend-senior`; rename one of the variant folders"),
+        "{message}"
+    );
+    assert!(!project.path().join("dist").exists());
+}

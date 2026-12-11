@@ -115,11 +115,10 @@ pub fn run(args: Args) -> Result<()> {
     let tags = variant_tags(&args.tags)?;
     let render_options = project.render_options(settings.clone());
     let resolved_style = cac_render::resolved_style_with_theme(&render_options)?;
-    for loaded in loaded {
-        let mut stem = settings.naming.clone().unwrap_or(loaded.stem);
+    let stems = artifact_stems(settings.naming.as_deref(), &loaded)?;
+    for (loaded, mut stem) in loaded.into_iter().zip(stems) {
         if let Some(variant) = &loaded.variant {
             status(to_stdout, &format!("VARIANT {variant}"));
-            stem = format!("{stem}-{}", variant.replace('/', "-"));
         }
         let cv = match &tags {
             None => loaded.cv,
@@ -177,6 +176,32 @@ pub fn run(args: Args) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// The name each CV's artifacts start with: the settings' `naming` or the
+/// CV's file name, then the variant with `/` as `-`. Two variants that
+/// would share a name are an error, before anything is written.
+fn artifact_stems(naming: Option<&str>, loaded: &[folder::Loaded]) -> Result<Vec<String>> {
+    let mut seen = std::collections::BTreeMap::<String, String>::new();
+    let mut stems = Vec::with_capacity(loaded.len());
+    for cv in loaded {
+        let base = naming.unwrap_or(&cv.stem);
+        let stem = match &cv.variant {
+            Some(variant) => format!("{base}-{}", variant.replace('/', "-")),
+            None => base.to_owned(),
+        };
+        let name = cv.variant.as_ref().map_or_else(
+            || "the main CV".to_owned(),
+            |variant| format!("`{variant}`"),
+        );
+        if let Some(other) = seen.insert(stem.clone(), name.clone()) {
+            return Err(crate::error::Error::Message(format!(
+                "variants {other} and {name} would both write `{stem}`; rename one of the variant folders"
+            )));
+        }
+        stems.push(stem);
+    }
+    Ok(stems)
 }
 
 /// Standard output carries only the document; status goes to stderr.
