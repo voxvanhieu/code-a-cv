@@ -939,4 +939,330 @@ mod tests {
     fn fences_hide_headings() {
         assert_eq!(first_heading_level("```\n# no\n```\n## Yes\n"), Some(2));
     }
+
+    #[test]
+    fn fences_close_on_the_same_marker_at_least_as_long() {
+        let mut fence = Fence::default();
+        assert!(fence.track("~~~~ rust"));
+        assert!(fence.track("```"), "a backtick line inside a tilde fence");
+        assert!(fence.track("~~~"), "a shorter marker does not close");
+        assert!(fence.track("~~~~~"), "a longer marker closes");
+        assert!(!fence.track("## Heading"));
+        assert!(!fence.track("``"), "two backticks are not a fence");
+    }
+
+    #[test]
+    fn headings_need_a_space_and_at_most_three_spaces_of_indent() {
+        assert_eq!(heading_level("## Skills"), Some(2));
+        assert_eq!(heading_level("   # Name"), Some(1));
+        assert_eq!(heading_level("##"), Some(2));
+        assert_eq!(heading_level("##Skills"), None);
+        assert_eq!(heading_level("    ## code"), None);
+        assert_eq!(heading_level("\t## code"), None);
+        assert_eq!(heading_level("####### seven"), None);
+    }
+
+    #[test]
+    fn front_matter_handles_a_bom_a_dot_close_and_no_close() {
+        let (front, body, line) = split_front_matter("\u{feff}---\na: 1\n...\nbody\n");
+        assert_eq!(front, Some(("a: 1".to_owned(), 2)));
+        assert_eq!((body.as_str(), line), ("body\n", 4));
+        let (front, body, line) = split_front_matter("---\na: 1\n# never closed\n");
+        assert_eq!(front, None);
+        assert_eq!((body.as_str(), line), ("---\na: 1\n# never closed\n", 1));
+    }
+
+    #[test]
+    fn ids_and_variant_names() {
+        for good in ["experience", "talks-2024", "2024", "a-b-c"] {
+            assert!(valid_id(good), "{good}");
+        }
+        for bad in ["", "Experience", "-a", "a-", "a_b", "a b", "é"] {
+            assert!(!valid_id(bad), "{bad}");
+        }
+        assert!(looks_like_variant("backend/senior"));
+        assert!(!looks_like_variant("backend//senior"));
+        assert!(!looks_like_variant("dist"));
+        assert!(!looks_like_variant("backend/assets"));
+        assert!(!looks_like_variant("cv.md"));
+    }
+
+    #[test]
+    fn id_lists_take_a_list_or_one_id() {
+        let path = Path::new("cv.md");
+        let list = |yaml: &str| id_list(path, 2, "drop", &serde_yaml_ng::from_str(yaml).unwrap());
+        assert_eq!(list("[Talks, projects]").unwrap(), ["talks", "projects"]);
+        assert_eq!(list("talks").unwrap(), ["talks"]);
+        assert!(list("{a: 1}").is_err());
+        assert!(list("[my talks]").is_err());
+    }
+
+    /// A CV folder on disk for the joining tests.
+    fn folder(files: &[(&str, &str)]) -> (tempfile::TempDir, CvFolder) {
+        let directory = tempfile::tempdir().unwrap();
+        for (path, text) in files {
+            let mut target = directory.path().to_path_buf();
+            target.extend(path.split('/'));
+            fs::create_dir_all(target.parent().unwrap()).unwrap();
+            fs::write(target, text).unwrap();
+        }
+        let main = directory.path().join("cv.md");
+        (directory, CvFolder::new(&main))
+    }
+
+    fn ids(cv: &CvDocument) -> Vec<&str> {
+        cv.sections
+            .iter()
+            .map(|section| section.id.as_str())
+            .collect()
+    }
+
+    const NAME: &str = "# Ada Lovelace\n\n";
+
+    #[test]
+    fn variants_list_parents_first_and_skip_folders_that_are_not_variants() {
+        let (_directory, folder) = folder(&[
+            ("cv.md", NAME),
+            ("backend/senior/skills.md", "## Skills\n"),
+            ("backend/cv.md", "---\nheadline: B\n---\n"),
+            ("vi/skills.md", "## Kỹ năng {#skills}\n"),
+            ("dist/cv.md", NAME),
+            ("assets/photo.md", "## Photo\n"),
+            ("_drafts/skills.md", "## Skills\n"),
+            ("Notes/skills.md", "## Skills\n"),
+            ("empty/readme.txt", "not markdown"),
+        ]);
+        let variants = folder.variants().unwrap();
+        let names: Vec<&str> = variants
+            .iter()
+            .map(|variant| variant.name.as_str())
+            .collect();
+        assert_eq!(names, ["backend", "backend/senior", "vi"]);
+        assert_eq!(variants[0].files, ["cv.md"]);
+    }
+
+    #[test]
+    fn placeholders_place_files_and_the_rest_follow_in_name_order() {
+        let (_directory, folder) = folder(&[
+            (
+                "cv.md",
+                "# Ada Lovelace\n\n{{skills}}\n\n## Education\n\n- BSc\n",
+            ),
+            ("skills.md", "## Skills\n\n- Rust\n"),
+            ("talks.md", "## Talks\n\n- One\n"),
+            ("awards.md", "## Awards\n\n- One\n"),
+            ("_notes.md", "anything at all"),
+            ("README.md", "# Not a section\n"),
+            ("other-cv.md", "# Another Person\n"),
+        ]);
+        let (cv, notes) = folder.load_with_notes(None).unwrap();
+        assert_eq!(ids(&cv), ["skills", "education", "awards", "talks"]);
+        assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn a_placeholder_line_inside_a_fence_is_text() {
+        let (_directory, folder) = folder(&[(
+            "cv.md",
+            "# Ada Lovelace\n\n## Notes\n\n```\n{{skills}}\n```\n",
+        )]);
+        // The fence reaches the parser, which turns code blocks away, rather
+        // than the line being read as a placeholder for a missing file.
+        let message = folder.load_with_notes(None).unwrap_err().to_string();
+        assert!(
+            message.contains("code blocks are not supported"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn joining_mistakes_are_errors() {
+        let cases: [(&[(&str, &str)], &str); 6] = [
+            (
+                &[("cv.md", "# A\n\n{{talks}}\n")],
+                "`{{talks}}` names no section file; add `talks.md` beside the CV",
+            ),
+            (
+                &[("cv.md", "# A\n\n{{Talks}}\n")],
+                "`{{Talks}}` is not a section id",
+            ),
+            (
+                &[
+                    ("cv.md", "# A\n\n{{talks}}\n{{talks}}\n"),
+                    ("talks.md", "## Talks\n"),
+                ],
+                "section `talks` is already placed above",
+            ),
+            (
+                &[("cv.md", "# A\n\n## Talks\n"), ("talks.md", "## Talks\n")],
+                "section `talks` is written here and in",
+            ),
+            (
+                &[("cv.md", "# A\n"), ("talks.md", "Some text\n## Talks\n")],
+                "a section file starts with its `## ` heading",
+            ),
+            (
+                &[("cv.md", "# A\n"), ("talks.md", "## Talks\n\n## More\n")],
+                "a section file holds one `## ` section",
+            ),
+        ];
+        for (files, expected) in cases {
+            let (_directory, folder) = folder(files);
+            let message = folder.load_with_notes(None).unwrap_err().to_string();
+            assert!(message.contains(expected), "{message}");
+        }
+    }
+
+    #[test]
+    fn a_section_file_must_agree_with_its_heading_id() {
+        let (_directory, folder) =
+            folder(&[("cv.md", NAME), ("talks.md", "## Talks {#speaking}\n")]);
+        let message = folder.load_with_notes(None).unwrap_err().to_string();
+        assert!(
+            message.contains(
+                "the heading names its section `#speaking`, but the file name makes it `talks`"
+            ),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn variant_layers_add_up() {
+        let (_directory, folder) = folder(&[
+            (
+                "cv.md",
+                "---\nheadline: Engineer\n---\n# Ada Lovelace\n\n## Skills\n\n- Rust\n\n## Talks\n\n- One\n",
+            ),
+            (
+                "backend/cv.md",
+                "---\ndrop: [talks]\nheadline: Backend engineer\n---\n",
+            ),
+            ("backend/skills.md", "## Skills\n\n- Go\n"),
+            ("backend/senior/cv.md", "---\norder: [talks, skills]\n---\n"),
+            ("backend/senior/talks.md", "## Talks\n\n- Keynote\n"),
+        ]);
+        let (root, _) = folder.load_with_notes(None).unwrap();
+        assert_eq!(ids(&root), ["skills", "talks"]);
+        let (backend, _) = folder.load_with_notes(Some("backend")).unwrap();
+        assert_eq!(ids(&backend), ["skills"]);
+        assert_eq!(
+            backend.profile.headline.as_deref(),
+            Some("Backend engineer")
+        );
+        let (senior, notes) = folder.load_with_notes(Some("backend/senior")).unwrap();
+        assert_eq!(
+            ids(&senior),
+            ["talks", "skills"],
+            "the deeper file brings talks back"
+        );
+        assert_eq!(senior.profile.headline.as_deref(), Some("Backend engineer"));
+        assert!(notes.is_empty(), "{notes:?}");
+    }
+
+    #[test]
+    fn an_order_that_leaves_sections_out_notes_them() {
+        let (_directory, folder) = folder(&[
+            (
+                "cv.md",
+                "# Ada Lovelace\n\n## Skills\n\n- Rust\n\n## Talks\n\n- One\n",
+            ),
+            ("short/cv.md", "---\norder: [talks]\n---\n"),
+        ]);
+        let (cv, notes) = folder.load_with_notes(Some("short")).unwrap();
+        assert_eq!(ids(&cv), ["talks", "skills"]);
+        assert_eq!(notes.len(), 1);
+        assert!(
+            notes[0].starts_with("section `skills` is not in the `order` of"),
+            "{notes:?}"
+        );
+    }
+
+    #[test]
+    fn shaping_mistakes_name_the_variant_file() {
+        let cases = [
+            (
+                "---\ndrop: [awards]\n---\n",
+                "`drop` names section `awards`, which this CV does not have",
+            ),
+            (
+                "---\norder: [awards]\n---\n",
+                "`order` names section `awards`, which this CV does not have",
+            ),
+            (
+                "---\ntags: [nothing]\n---\n",
+                "`tags` names `nothing`, which no section or entry carries",
+            ),
+            (
+                "---\n- a list\n---\n",
+                "front matter must be a mapping of keys to values",
+            ),
+            (
+                "---\nemail: [a, b]\n---\n",
+                "front matter `email` must be a scalar value",
+            ),
+        ];
+        for (variant, expected) in cases {
+            let (_directory, folder) = folder(&[
+                ("cv.md", "# Ada Lovelace\n\n## Skills\n\n- Rust\n"),
+                ("v/cv.md", variant),
+            ]);
+            let message = folder.load_with_notes(Some("v")).unwrap_err().to_string();
+            assert!(message.contains(expected), "{message}");
+            assert!(message.replace('\\', "/").contains("v/cv.md"), "{message}");
+        }
+    }
+
+    #[test]
+    fn an_unknown_variant_lists_the_ones_there_are() {
+        let (_directory, with_vi) = folder(&[("cv.md", NAME), ("vi/skills.md", "## Skills\n")]);
+        let message = with_vi.load_with_notes(Some("de")).unwrap_err().to_string();
+        assert_eq!(message, "there is no variant `de`; this CV has `vi`");
+        let (_directory, bare) = folder(&[("cv.md", NAME)]);
+        let message = bare.load_with_notes(Some("de")).unwrap_err().to_string();
+        assert!(message.contains("this CV has no variants yet"), "{message}");
+    }
+
+    #[test]
+    fn a_folder_path_names_its_variant() {
+        let (directory, folder) =
+            folder(&[("cv.md", NAME), ("backend/senior/skills.md", "## Skills\n")]);
+        let senior = directory.path().join("backend").join("senior");
+        assert_eq!(
+            variant_of(&folder, &senior).unwrap().as_deref(),
+            Some("backend/senior")
+        );
+        assert_eq!(variant_of(&folder, directory.path()).unwrap(), None);
+        let outside = directory.path().join("..");
+        assert!(
+            variant_of(&folder, &outside)
+                .unwrap_err()
+                .to_string()
+                .contains("outside the CV folder")
+        );
+        let reserved = directory.path().join("dist");
+        assert!(
+            variant_of(&folder, &reserved)
+                .unwrap_err()
+                .to_string()
+                .contains("is not a variant")
+        );
+    }
+
+    #[test]
+    fn parse_errors_point_at_the_section_file_and_line() {
+        let (_directory, folder) = folder(&[
+            ("cv.md", "# Ada Lovelace\n\n{{experience}}\n"),
+            (
+                "experience.md",
+                "## Experience {.experience}\n\n### Engineer\nPeriod: someday\n",
+            ),
+        ]);
+        let message = folder
+            .load_with_notes(None)
+            .unwrap_err()
+            .to_string()
+            .replace('\\', "/");
+        assert!(message.contains("experience.md"), "{message}");
+        assert!(message.contains("line 4"), "{message}");
+    }
 }
