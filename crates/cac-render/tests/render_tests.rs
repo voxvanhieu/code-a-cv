@@ -756,3 +756,25 @@ fn themes_receive_open_section_kinds_and_ids_and_can_choose_layouts() {
     assert!(html.contains("Cloud Engineer"));
     assert!(html.contains("Volunteer recognition"));
 }
+
+#[test]
+fn a_hex_heading_color_in_settings_renders_with_every_embedded_theme() {
+    // The sparse settings layer carries no palette, so a concrete heading
+    // color must register on its own instead of being looked up in one.
+    let cv = parse(STARTER_MARKDOWN, InputFormat::Markdown).unwrap();
+    for slot in ["name", "section", "entry"] {
+        let settings: Settings = serde_json::from_value(serde_json::json!({
+            "style": { "headings": { slot: { "color": "#336699" } } }
+        }))
+        .unwrap();
+        let rendered = render_pdf_with_options(
+            &cv,
+            &RenderOptions {
+                settings,
+                ..RenderOptions::default()
+            },
+        )
+        .unwrap_or_else(|error| panic!("{slot} heading color: {error}"));
+        assert!(rendered.bytes.starts_with(b"%PDF-"));
+    }
+}

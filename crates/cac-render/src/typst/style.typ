@@ -57,7 +57,7 @@
 // one, otherwise a generated key registered alongside the tokens.
 #let color-ref(colors, hex, key) = {
   for name in ("text", "muted", "accent", "rule") {
-    if colors.at(name) == hex {
+    if colors.at(name, default: none) == hex {
       return name
     }
   }
@@ -66,7 +66,7 @@
 
 #let colors-contains(colors, color) = {
   for name in ("text", "muted", "accent", "rule") {
-    if colors.at(name) == color {
+    if colors.at(name, default: none) == color {
       return true
     }
   }
@@ -269,7 +269,12 @@
         none
       } else if slot-color.starts-with("#") {
         // A concrete color registers beside the tokens under its own key.
-        color-ref(tokens.at("colors", default: (:)), color-of(slot-color), "heading-" + key)
+        // The sparse layer may carry no palette at all, so the slot names
+        // its own entry instead of aliasing a palette color by value.
+        let colors-dict = tokens.at("colors", default: (:))
+        colors-dict.insert("heading-" + key, color-of(slot-color))
+        tokens.insert("colors", colors-dict)
+        "heading-" + key
       } else {
         // A token name resolves against the merged tokens later.
         slot-color
