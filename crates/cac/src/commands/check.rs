@@ -52,10 +52,16 @@ pub fn run(args: Args) -> Result<()> {
         packs.push(load_pack(path)?);
     }
     diagnostics.extend(cac_check::packs::check_packs(&cv, &packs));
+    // Diagnostics go to stderr like a compiler's, so stdout carries only
+    // the explained fields and the final PASS or FAIL line.
     for diagnostic in &diagnostics {
-        println!(
-            "{} {:?} {}: {}",
-            diagnostic.code, diagnostic.severity, diagnostic.path, diagnostic.message
+        let severity = match diagnostic.severity {
+            Severity::Warning => "warning",
+            Severity::Error => "error",
+        };
+        eprintln!(
+            "{severity}[{}] {}: {}",
+            diagnostic.code, diagnostic.path, diagnostic.message
         );
     }
     let errors = diagnostics

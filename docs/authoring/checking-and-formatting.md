@@ -20,6 +20,12 @@ reported diagnostic fail the check, which is useful when enforcing editorial
 rules. Invalid syntax, conflicting fields, and invalid dates must be corrected.
 The check command defaults to `cv.md`; specify the filename for other sources.
 
+Each diagnostic is one line on standard error, in the form
+`warning[CAC301] sections[0].entries[0].highlights[0]: remove first-person pronouns`.
+Standard output carries only the `--explain` JSON and a final `PASS` or `FAIL`,
+so scripts can read the result without parsing the diagnostics. `FAIL` exits
+with status 1.
+
 ## Format source files
 
 ```sh

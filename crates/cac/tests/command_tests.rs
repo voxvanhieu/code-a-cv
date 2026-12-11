@@ -763,10 +763,10 @@ fn check_validates_open_fields_against_a_pack_file() {
         .args(["check", "cv.md", "--pack", "fields.toml"])
         .assert()
         .failure()
-        .stdout(predicates::str::contains(
+        .stderr(predicates::str::contains(
             "pack `jp-rirekisho` field `dependents`",
         ))
-        .stdout(predicates::str::contains("FAIL\n"));
+        .stdout("FAIL\n");
 
     // An unknown key in the pack is a load error naming the file, and a
     // missing pack file is one too.
@@ -872,9 +872,8 @@ fn check_prints_a_final_result_and_uses_runtime_failure_status() {
         .write_stdin(WARNING_MARKDOWN)
         .assert()
         .success()
-        .stdout(predicates::str::contains("CAC301"))
-        .stdout(predicates::str::ends_with("PASS\n"))
-        .stderr("");
+        .stdout("PASS\n")
+        .stderr(predicates::str::contains("warning[CAC301] "));
 
     Command::cargo_bin("cac")
         .unwrap()
@@ -882,8 +881,11 @@ fn check_prints_a_final_result_and_uses_runtime_failure_status() {
         .write_stdin(WARNING_MARKDOWN)
         .assert()
         .code(1)
-        .stdout(predicates::str::ends_with("FAIL\n"))
-        .stderr("error: CV checks failed\n");
+        .stdout("FAIL\n")
+        .stderr(
+            predicates::str::contains("warning[CAC301] ")
+                .and(predicates::str::contains("CV checks failed").not()),
+        );
 }
 
 #[test]
@@ -1260,9 +1262,9 @@ fn check_explains_fields_and_accepts_contact_free_drafts() {
         .success()
         .stdout(
             predicates::str::contains("\"role\": \"Director, Data\"")
-                .and(predicates::str::contains("CAC101 Warning"))
-                .and(predicates::str::contains("PASS")),
-        );
+                .and(predicates::str::ends_with("PASS\n")),
+        )
+        .stderr(predicates::str::contains("warning[CAC101] "));
     Command::cargo_bin("cac")
         .unwrap()
         .args(["check", "-", "--strict"])
