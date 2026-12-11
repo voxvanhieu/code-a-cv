@@ -222,3 +222,29 @@ fn sparse_settings_still_override_a_family() {
     .unwrap();
     assert!(rendered.bytes.starts_with(b"%PDF-"));
 }
+
+#[test]
+fn an_unknown_layout_family_is_an_error_naming_the_known_ones() {
+    let directory = tempdir().unwrap();
+    let theme = directory.path().join(".cac/themes/typo");
+    fs::create_dir_all(&theme).unwrap();
+    fs::write(
+        theme.join("theme.typ"),
+        "#let theme = (layout: (family: \"sidbar\"))\n",
+    )
+    .unwrap();
+    let cv: CvDocument = serde_json::from_str(MINIMAL).unwrap();
+    let settings: Settings = serde_json::from_str(r#"{"theme":"typo"}"#).unwrap();
+    let error = render_pdf_with_options(
+        &cv,
+        &RenderOptions {
+            project_dir: Some(directory.path().join(".cac")),
+            user_dir: None,
+            settings,
+        },
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("unknown layout family `sidbar`"), "{error}");
+    assert!(error.contains("sidebar"), "{error}");
+}

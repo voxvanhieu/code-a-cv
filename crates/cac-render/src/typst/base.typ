@@ -339,7 +339,13 @@
     // Hooks path: a family plus optional hook overrides. Hooks left as
     // none reuse the base helper verbatim (document, header).
     let family-name = theme-layout.at("family", default: "classic")
-    let family = merge(families.at(family-name, default: families.classic), theme-layout)
+    if family-name not in families {
+      panic(
+        "unknown layout family `" + family-name + "`; known families: "
+          + families.keys().join(", "),
+      )
+    }
+    let family = merge(families.at(family-name), theme-layout)
     // Base defaults, then the family (which carries theme-layout extras
     // like requires/allowed), then the resolved hooks on top.
     merge(merge(components, family), (
