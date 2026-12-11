@@ -29,8 +29,11 @@ pub struct Args {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Build the current CV project with a theme
-    Use(ThemeArgs),
+    /// Make a theme the project's theme in .cac/settings.json
+    #[command(
+        after_help = "The theme can be embedded, installed for the user, or in the project's .cac/themes.\n\nExamples:\n  cac theme use classic-blue\n  cac theme use my-theme"
+    )]
+    Use(UseArgs),
     /// Create a theme-development project
     Init(init::Args),
     /// Validate and generate the current theme project
@@ -42,10 +45,17 @@ enum Command {
     /// Search downloadable themes
     Search(SearchArgs),
     /// Show a downloadable theme's metadata
+    #[command(after_help = "Examples:\n  cac theme info classic-blue")]
     Info(ThemeArgs),
     /// Install a downloadable theme
+    #[command(
+        after_help = "Examples:\n  cac theme install classic-blue\n  cac theme install classic-blue --local\n  cac theme install classic-blue --force"
+    )]
     Install(InstallArgs),
     /// Remove an installed theme
+    #[command(
+        after_help = "Examples:\n  cac theme remove classic-blue\n  cac theme remove classic-blue --local"
+    )]
     Remove(LocationArgs),
 }
 
@@ -56,8 +66,20 @@ struct SearchArgs {
 }
 
 #[derive(ClapArgs)]
+struct UseArgs {
+    #[arg(
+        value_name = "THEME",
+        help = "The theme's name, as `cac theme list` shows it"
+    )]
+    theme: String,
+}
+
+#[derive(ClapArgs)]
 struct ThemeArgs {
-    #[arg(value_name = "THEME")]
+    #[arg(
+        value_name = "THEME",
+        help = "A downloadable theme's name, as `cac theme search` shows it"
+    )]
     theme: String,
 }
 
@@ -71,7 +93,7 @@ struct InstallArgs {
 
 #[derive(ClapArgs)]
 struct LocationArgs {
-    #[arg(value_name = "THEME")]
+    #[arg(value_name = "THEME", help = "The theme's name")]
     theme: String,
     #[arg(long, help = "Use the current project's .cac/themes directory")]
     local: bool,
@@ -139,7 +161,7 @@ pub fn run(args: Args) -> Result<()> {
 
 /// Point `.cac/settings.json` at a theme the project can find: a project or
 /// user theme, or an embedded one.
-fn use_theme(args: ThemeArgs) -> Result<()> {
+fn use_theme(args: UseArgs) -> Result<()> {
     cac_render::validate_theme_name(&args.theme)?;
     let project = crate::project::Project::discover(Path::new("."))?;
     let settings_path = project.settings_file()?.to_path_buf();

@@ -76,6 +76,22 @@ fn help_screens_match_snapshots() {
             &["theme", "pack"][..],
             include_str!("snapshots/theme-pack-help.txt"),
         ),
+        (
+            &["theme", "use"][..],
+            include_str!("snapshots/theme-use-help.txt"),
+        ),
+        (
+            &["theme", "info"][..],
+            include_str!("snapshots/theme-info-help.txt"),
+        ),
+        (
+            &["theme", "install"][..],
+            include_str!("snapshots/theme-install-help.txt"),
+        ),
+        (
+            &["theme", "remove"][..],
+            include_str!("snapshots/theme-remove-help.txt"),
+        ),
     ];
 
     for (arguments, snapshot) in snapshots {

@@ -3,7 +3,7 @@ Find, install, and manage themes
 Usage: cac theme <COMMAND>
 
 Commands:
-  use      Build the current CV project with a theme
+  use      Make a theme the project's theme in .cac/settings.json
   init     Create a theme-development project
   test     Validate and generate the current theme project
   pack     Test and package the current theme project

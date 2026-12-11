@@ -1,0 +1,14 @@
+Remove an installed theme
+
+Usage: cac theme remove [OPTIONS] <THEME>
+
+Arguments:
+  <THEME>  The theme's name
+
+Options:
+      --local  Use the current project's .cac/themes directory
+  -h, --help   Print help
+
+Examples:
+  cac theme remove classic-blue
+  cac theme remove classic-blue --local
