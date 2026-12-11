@@ -23,7 +23,7 @@ The parser walks a CommonMark event stream (pulldown-cmark) and uses:
 
 | Structure | Role |
 |---|---|
-| YAML front matter | Declarations: `locale`, `packs`; profile fields |
+| YAML front matter | Declarations: `locale` (how dates read; overrides `style.locale`), `packs`; profile fields |
 | Heading level 1 | The profile name |
 | Heading level 2 | A section |
 | Heading level 3+ | An entry |

@@ -118,6 +118,16 @@ impl CvFolder {
     /// for `cac check`: sections an `order` leaves out, which go after the
     /// listed ones.
     pub fn load_with_notes(&self, variant: Option<&str>) -> Result<(CvDocument, Vec<String>)> {
+        let (cv, notes, _) = self.load_joined(variant)?;
+        Ok((cv, notes))
+    }
+
+    /// [`Self::load_with_notes`], plus the `locale` the deepest level's
+    /// front matter declares, which sets how its dates read.
+    pub fn load_joined(
+        &self,
+        variant: Option<&str>,
+    ) -> Result<(CvDocument, Vec<String>, Option<String>)> {
         let mut levels = vec![self.dir.clone()];
         if let Some(name) = variant {
             let target = self.variant_dir(name)?;
@@ -203,7 +213,14 @@ impl CvFolder {
                 }
             }
         }
-        Ok((cv, notes))
+        let locale = assembly
+            .front
+            .get("locale")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|locale| !locale.is_empty())
+            .map(str::to_owned);
+        Ok((cv, notes, locale))
     }
 }
 
@@ -852,6 +869,9 @@ pub struct Loaded {
     pub variant: Option<String>,
     /// Notes on how the CV folder was joined, for `cac check`.
     pub notes: Vec<String>,
+    /// The `locale` the CV's front matter declares, which overrides the
+    /// settings' `style.locale` for this CV.
+    pub locale: Option<String>,
 }
 
 /// What a command's CV argument names: nothing (the project's CV), `-`, a
@@ -868,6 +888,7 @@ pub fn load_input(
             stem: input_stem(path).to_owned(),
             variant: None,
             notes: Vec::new(),
+            locale: None,
         }),
         Some(path) if path.is_dir() || names_missing_variant(path) => {
             if !is_markdown(&main, format) {
@@ -912,18 +933,20 @@ fn load_file(path: &Path, format: Option<CvFormat>) -> Result<Loaded> {
             stem: input_stem(path).to_owned(),
             variant: None,
             notes: Vec::new(),
+            locale: None,
         });
     }
     load_folder(&CvFolder::new(path), None)
 }
 
 fn load_folder(folder: &CvFolder, variant: Option<String>) -> Result<Loaded> {
-    let (cv, notes) = folder.load_with_notes(variant.as_deref())?;
+    let (cv, notes, locale) = folder.load_joined(variant.as_deref())?;
     Ok(Loaded {
         cv,
         stem: input_stem(&folder.main).to_owned(),
         variant,
         notes,
+        locale,
     })
 }
 
@@ -1319,5 +1342,20 @@ mod tests {
             message.contains("a variant's body replaces the main CV's whole body, so it starts with the `# Name` heading"),
             "{message}"
         );
+    }
+
+    #[test]
+    fn the_deepest_locale_wins_and_nested_variants_inherit_it() {
+        let (_directory, folder) = folder(&[
+            ("cv.md", "---\nlocale: en\n---\n# Ada Lovelace\n"),
+            ("vi/cv.md", "---\nLocale: vi\n---\n"),
+            ("vi/backend/cv.md", "---\nheadline: Backend\n---\n"),
+            ("plain/skills.md", "## Skills\n\n- Rust\n"),
+        ]);
+        let locale = |variant| folder.load_joined(variant).unwrap().2;
+        assert_eq!(locale(None).as_deref(), Some("en"));
+        assert_eq!(locale(Some("vi")).as_deref(), Some("vi"));
+        assert_eq!(locale(Some("vi/backend")).as_deref(), Some("vi"));
+        assert_eq!(locale(Some("plain")).as_deref(), Some("en"));
     }
 }

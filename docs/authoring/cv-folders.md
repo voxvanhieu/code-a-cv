@@ -79,6 +79,10 @@ then its own files. In a variant folder:
   an error. `order` and `tags` come from the deepest variant that sets them,
   and `order` skips sections that `drop` or `tags` removed. A `tags` list
   that nothing in the CV carries is an error, as with `cac build --tags`.
+- `locale: vi` sets how dates read (`Tháng Một 2023 – Nay`) and the page
+  language, for this variant and the variants inside it. It overrides
+  `style.locale` in `.cac/settings.json`, which sets it for every CV
+  that declares none.
 
 Folders named `dist` or `assets`, folders starting with `_` or `.`, and
 folders with no Markdown files are not variants.

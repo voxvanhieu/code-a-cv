@@ -120,6 +120,18 @@ pub fn run(args: Args) -> Result<()> {
         if let Some(variant) = &loaded.variant {
             status(to_stdout, &format!("VARIANT {variant}"));
         }
+        // A CV's own `locale` (a vi/ variant, say) outranks the settings'.
+        let localized = loaded.locale.as_ref().map(|locale| {
+            let mut settings = settings.clone();
+            settings.style.get_or_insert_with(Default::default).locale = Some(locale.clone());
+            project.render_options(settings)
+        });
+        let localized_style = match &localized {
+            Some(options) => Some(cac_render::resolved_style_with_theme(options)?),
+            None => None,
+        };
+        let render_options = localized.as_ref().unwrap_or(&render_options);
+        let resolved_style = localized_style.as_ref().unwrap_or(&resolved_style);
         let cv = match &tags {
             None => loaded.cv,
             Some(tags) => {
@@ -151,13 +163,13 @@ pub fn run(args: Args) -> Result<()> {
             }
         };
         if to_stdout {
-            return write_stdout(&cv, args.formats[0], &render_options, &resolved_style);
+            return write_stdout(&cv, args.formats[0], render_options, resolved_style);
         }
         fs::create_dir_all(&output)?;
         for format in &args.formats {
             let path = match format {
                 OutputFormat::Pdf => {
-                    let rendered = cac_render::render_pdf_with_options(&cv, &render_options)?;
+                    let rendered = cac_render::render_pdf_with_options(&cv, render_options)?;
                     println!("THEME {} ({})", rendered.theme, rendered.theme_source);
                     let path = output.join(format!("{stem}.pdf"));
                     fs::write(&path, rendered.bytes)?;
@@ -167,7 +179,7 @@ pub fn run(args: Args) -> Result<()> {
                     let path = output.join(format!("{stem}.html"));
                     fs::write(
                         &path,
-                        cac_render::render_html_for_sheet(&cv, &resolved_style),
+                        cac_render::render_html_for_sheet(&cv, resolved_style),
                     )?;
                     path
                 }
@@ -295,6 +307,7 @@ mod tests {
             stem: stem.to_owned(),
             variant: variant.map(str::to_owned),
             notes: Vec::new(),
+            locale: None,
         }
     }
 

@@ -297,3 +297,29 @@ fn formatting_a_new_project_keeps_what_it_builds() {
         );
     }
 }
+
+#[test]
+fn a_variant_locale_sets_how_its_dates_read() {
+    let project = new_project();
+    let root = project.path();
+    write(root, "vi/cv.md", "---\nlocale: vi\n---\n");
+    write(
+        root,
+        "vi/backend/cv.md",
+        "---\nheadline: Kỹ sư backend\n---\n",
+    );
+    write(root, "en/cv.md", "---\nlocale: en\n---\n");
+    run(root, &["set", "style.locale", "de"]);
+
+    run(root, &["build", "--all", "--format", "html"]);
+    for (page, lang, present) in [
+        ("dist/cv.html", "de", "Heute"),
+        ("dist/cv-vi.html", "vi", "Nay"),
+        ("dist/cv-vi-backend.html", "vi", "Nay"),
+        ("dist/cv-en.html", "en", "Present"),
+    ] {
+        let html = read(root, page);
+        assert!(html.contains(&format!("lang=\"{lang}\"")), "{page}");
+        assert!(html.contains(&format!("– {present}")), "{page}");
+    }
+}
