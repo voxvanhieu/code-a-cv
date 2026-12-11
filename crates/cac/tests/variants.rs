@@ -434,3 +434,32 @@ fn a_drop_beside_the_file_it_drops_is_an_error() {
         "{message}"
     );
 }
+
+#[test]
+fn split_refuses_two_sections_with_one_id() {
+    let cv = "# Ada Lovelace\n\n## Projects\n\n- One\n\n## Projects\n\n- Two\n";
+    let project = project(&[("cv.md", cv)]);
+    assert!(error(project.path(), &["split"]).contains(
+        "`cv.md` has two sections with the id `projects`; give one its own id with {#id} first"
+    ));
+    assert_eq!(
+        fs::read_to_string(project.path().join("cv.md")).unwrap(),
+        cv
+    );
+    assert!(!project.path().join("projects.md").exists());
+}
+
+#[test]
+fn split_keeps_windows_line_endings() {
+    let cv = "# Ada Lovelace\r\n\r\nEngineer.\r\n\r\n## Skills {.skills}\r\n\r\n- Rust, Go\r\n";
+    let project = project(&[("cv.md", cv)]);
+    cac(project.path()).arg("split").assert().success();
+    assert_eq!(
+        fs::read_to_string(project.path().join("cv.md")).unwrap(),
+        "# Ada Lovelace\r\n\r\nEngineer.\r\n\r\n{{skills}}\r\n"
+    );
+    assert_eq!(
+        fs::read_to_string(project.path().join("skills.md")).unwrap(),
+        "## Skills {.skills}\r\n\r\n- Rust, Go\r\n"
+    );
+}

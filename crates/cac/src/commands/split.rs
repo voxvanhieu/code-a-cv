@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use clap::Args as ClapArgs;
 
 use crate::error::{Error, Result};
-use crate::folder::{CvFolder, Fence, heading_level, placeholder, valid_id};
+use crate::folder::{CvFolder, Fence, heading_level, inside, placeholder, valid_id};
 use crate::project::{self, Project};
 use crate::source::{display, print_result, read_source};
 
@@ -46,6 +46,8 @@ pub fn run(args: Args) -> Result<()> {
     let folder = CvFolder::new(&main);
     let before = folder.load_with_notes(None)?.0;
     let lines: Vec<&str> = text.lines().collect();
+    // Keep the file's own line endings in what split writes.
+    let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let sections = inline_sections(&lines);
     let wanted: BTreeSet<&str> = args.sections.iter().map(String::as_str).collect();
     for id in &wanted {
@@ -76,6 +78,16 @@ pub fn run(args: Args) -> Result<()> {
         println!("NOTHING TO SPLIT");
         return Ok(());
     }
+    let mut seen = BTreeSet::new();
+    for section in &sections {
+        if !seen.insert(section.id.as_str()) {
+            return Err(Error::Message(format!(
+                "`{}` has two sections with the id `{}`; give one its own id with {{#id}} first",
+                display(&main).display(),
+                section.id
+            )));
+        }
+    }
     let mut files = Vec::new();
     for section in &chosen {
         if !valid_id(&section.id) {
@@ -84,20 +96,15 @@ pub fn run(args: Args) -> Result<()> {
                 section.id
             )));
         }
-        let path = folder.dir.join(format!("{}.md", section.id));
-        let path = if folder.dir == std::path::Path::new(".") {
-            PathBuf::from(format!("{}.md", section.id))
-        } else {
-            path
-        };
+        let path = inside(&folder.dir, format!("{}.md", section.id));
         if path.exists() {
             return Err(Error::Message(format!(
                 "`{}` already exists; move or rename it, then run `cac split` again",
                 display(&path).display()
             )));
         }
-        let body = lines[section.start..section.end].join("\n");
-        files.push((path, format!("{}\n", body.trim_end())));
+        let body = lines[section.start..section.end].join(newline);
+        files.push((path, format!("{}{newline}", body.trim_end())));
     }
     let mut rewritten: Vec<String> = Vec::new();
     let mut next = 0;
@@ -111,8 +118,8 @@ pub fn run(args: Args) -> Result<()> {
         next = section.end;
     }
     rewritten.extend(lines[next..].iter().map(|line| (*line).to_owned()));
-    let mut new_main = rewritten.join("\n");
-    new_main.push('\n');
+    let mut new_main = rewritten.join(newline);
+    new_main.push_str(newline);
     if args.dry_run {
         for (path, _) in &files {
             print_result("would create", path);
@@ -120,18 +127,23 @@ pub fn run(args: Args) -> Result<()> {
         print_result("would update", &main);
         return Ok(());
     }
-    for (path, content) in &files {
-        fs::write(path, content)?;
-    }
-    fs::write(&main, &new_main)?;
-    // The split must not change the CV; if it would, put everything back.
-    let after = folder.load_with_notes(None).map(|(cv, _)| cv);
+    // The split must not change the CV; if a write fails or it would,
+    // put everything back.
+    let written = write_all(&files, &main, &new_main);
+    let write_failed = written.is_err();
+    let after = written.and_then(|()| folder.load_with_notes(None).map(|(cv, _)| cv));
     if !matches!(&after, Ok(after) if *after == before) {
         fs::write(&main, &text)?;
         for (path, _) in &files {
-            fs::remove_file(path)?;
+            match fs::remove_file(path) {
+                Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                    return Err(error.into());
+                }
+                _ => {}
+            }
         }
         return Err(Error::Message(match after {
+            Err(error) if write_failed => format!("could not write the split files ({error}); nothing was changed"),
             Err(error) => format!("splitting would make the CV fail to read ({error}); nothing was changed"),
             Ok(_) => "splitting would change what the CV holds, so nothing was changed; split the sections one at a time to find the one that moves differently".to_owned(),
         }));
@@ -140,6 +152,15 @@ pub fn run(args: Args) -> Result<()> {
         print_result("created", path);
     }
     print_result("updated", &main);
+    Ok(())
+}
+
+/// The section files, then the main CV.
+fn write_all(files: &[(PathBuf, String)], main: &std::path::Path, new_main: &str) -> Result<()> {
+    for (path, content) in files {
+        fs::write(path, content)?;
+    }
+    fs::write(main, new_main)?;
     Ok(())
 }
 

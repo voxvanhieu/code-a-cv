@@ -196,7 +196,7 @@ impl CvFolder {
 
 /// `dir/name`, without a leading `./` when `dir` is the working directory,
 /// so messages name `backend/skills.md`.
-fn inside(dir: &Path, name: impl AsRef<Path>) -> PathBuf {
+pub(crate) fn inside(dir: &Path, name: impl AsRef<Path>) -> PathBuf {
     if dir == Path::new(".") {
         name.as_ref().to_path_buf()
     } else {
