@@ -45,6 +45,9 @@ pub fn get(args: GetArgs) -> Result<()> {
     };
     let settings = read(path)?;
     let parts = parts(&key)?;
+    if !is_setting(&parts) {
+        return Err(unknown_setting(&key));
+    }
     let mut value = &settings;
     for part in &parts {
         value = value.get(part.as_str()).ok_or_else(|| {
@@ -66,6 +69,9 @@ pub fn set(args: SetArgs) -> Result<()> {
     let path = project.settings_file()?.to_path_buf();
     let mut settings = read(&path)?;
     let parts = parts(&args.key)?;
+    if !is_setting(&parts) {
+        return Err(unknown_setting(&args.key));
+    }
     let checked = match &args.value {
         None => {
             unset(&mut settings, &parts);
@@ -158,4 +164,76 @@ fn check(key: &str, settings: Value) -> Result<cac_render::Settings> {
     cac_render::Settings::validate(parsed.clone())
         .map_err(|error| Error::Message(format!("cannot set `{key}`: {error}")))?;
     Ok(parsed)
+}
+
+fn unknown_setting(key: &str) -> Error {
+    Error::Message(format!(
+        "`{key}` is not a setting; the settings are listed in .cac/settings.schema.json, which `cac schema` writes"
+    ))
+}
+
+/// Whether the settings schema has a place for `parts`, so a mistyped key
+/// is an error rather than a setting that is "not set".
+fn is_setting(parts: &[String]) -> bool {
+    let settings = cac_render::settings_schema();
+    let style = cac_render::style_schema_document();
+    let mut root = &settings;
+    let mut node = &settings;
+    for part in parts {
+        let Some(object) = resolve(&mut root, node, &style) else {
+            return false;
+        };
+        match object
+            .get("properties")
+            .and_then(|properties| properties.get(part.as_str()))
+        {
+            Some(child) => node = child,
+            // An open map, like a component's fields, takes any key.
+            None => {
+                return object
+                    .get("additionalProperties")
+                    .is_some_and(Value::is_object);
+            }
+        }
+    }
+    true
+}
+
+/// The object schema `node` stands for, following `$ref`, `allOf` and
+/// `anyOf`; `root` becomes the document the reference was found in.
+fn resolve<'a>(
+    root: &mut &'a Value,
+    node: &'a Value,
+    style: &'a Value,
+) -> Option<&'a Map<String, Value>> {
+    let mut node = node;
+    for _ in 0..16 {
+        if let Some(reference) = node.get("$ref").and_then(Value::as_str) {
+            if let Some(name) = reference.strip_prefix("#/$defs/") {
+                node = root.get("$defs")?.get(name)?;
+            } else if Some(reference) == style.get("$id").and_then(Value::as_str) {
+                *root = style;
+                node = style;
+            } else {
+                return None;
+            }
+            continue;
+        }
+        if let Some(branch) = ["allOf", "anyOf", "oneOf"].iter().find_map(|key| {
+            node.get(*key)?
+                .as_array()?
+                .iter()
+                .find(|branch| branch.get("$ref").is_some() || branch.get("properties").is_some())
+        }) {
+            node = branch;
+            continue;
+        }
+        return node.as_object().filter(|object| {
+            object.contains_key("properties")
+                || object
+                    .get("additionalProperties")
+                    .is_some_and(Value::is_object)
+        });
+    }
+    None
 }

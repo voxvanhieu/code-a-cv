@@ -67,9 +67,34 @@ fn set_and_get_change_settings_by_key_and_check_them() {
         .args(["set", "colour", "red"])
         .assert()
         .failure()
+        .stderr(
+            "error: `colour` is not a setting; the settings are listed in .cac/settings.schema.json, which `cac schema` writes\n",
+        );
+    cac(root)
+        .args(["get", "page.papr"])
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains("`page.papr` is not a setting"));
+    cac(root)
+        .args(["get", "document_date"])
+        .assert()
+        .failure()
         .stderr(predicates::str::contains(
-            "cannot set `colour`: unknown field `colour`",
+            "`document_date` is not set in .cac/settings.json; its default applies",
         ));
+    cac(root)
+        .args(["set", "style.colors.accent", "#123456"])
+        .assert()
+        .success();
+    cac(root)
+        .args(["get", "style.colors.accent"])
+        .assert()
+        .success()
+        .stdout("#123456\n");
+    cac(root)
+        .args(["set", "style.colors", "--unset"])
+        .assert()
+        .success();
     cac(root)
         .args(["set", "naming", "--unset"])
         .assert()
