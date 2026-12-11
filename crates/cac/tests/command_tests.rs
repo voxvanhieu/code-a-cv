@@ -225,7 +225,10 @@ fn theme_test_and_pack_generate_verified_reproducible_artifacts() {
     );
     let reader = std::io::Cursor::new(first);
     let archive = zip::ZipArchive::new(reader).unwrap();
-    let names = archive.file_names().map(str::to_owned).collect::<Vec<_>>();
+    let names = archive
+        .file_names()
+        .map(|name| name.unwrap().into_owned())
+        .collect::<Vec<_>>();
     assert!(names.contains(&"portfolio/theme.json".into()));
     assert!(names.contains(&"portfolio/preview.jpg".into()));
     assert!(!names.iter().any(|name| name.ends_with(".pdf")));

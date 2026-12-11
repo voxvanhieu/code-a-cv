@@ -234,7 +234,13 @@ fn archive_contains_exact_manifest_bytes_hashes_and_normalized_entries() {
         assert_eq!(content, fs::read(theme.join(path)).unwrap());
     }
     expected.sort();
-    assert_eq!(archive.file_names().collect::<Vec<_>>(), expected);
+    assert_eq!(
+        archive
+            .file_names()
+            .map(|name| name.unwrap().into_owned())
+            .collect::<Vec<_>>(),
+        expected
+    );
     let mut archived_manifest = Vec::new();
     archive
         .by_name("portfolio/theme.json")
