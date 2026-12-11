@@ -76,7 +76,8 @@ then its own files. In a variant folder:
   `drop` adds up through nested variants, and a deeper variant's file for a
   dropped section brings it back; a file beside the `drop` that names it is
   an error. `order` and `tags` come from the deepest variant that sets them,
-  and `order` skips sections that `drop` or `tags` removed.
+  and `order` skips sections that `drop` or `tags` removed. A `tags` list
+  that nothing in the CV carries is an error, as with `cac build --tags`.
 
 Folders named `dist` or `assets`, folders starting with `_` or `.`, and
 folders with no Markdown files are not variants.

@@ -409,7 +409,7 @@ fn order_skips_sections_that_tags_leave_out() {
     let project = project(&[
         (
             "cv.md",
-            "# Ada Lovelace\n\n## Experience {.experience}\n\n### Engineer, Analytical Engines\nPeriod: 2020-01–Present\n\n## Skills {.skills}\nTags: frontend\n\n- CSS\n\n## Education {.education}\n\n### BSc Mathematics, University of London\nPeriod: 2016-09–2020-06\n",
+            "# Ada Lovelace\n\n## Experience {.experience}\n\n### Engineer, Analytical Engines\nPeriod: 2020-01–Present\n\n## Skills {.skills}\nTags: frontend\n\n- CSS\n\n## Education {.education}\nTags: backend\n\n### BSc Mathematics, University of London\nPeriod: 2016-09–2020-06\n",
         ),
         (
             "backend/cv.md",

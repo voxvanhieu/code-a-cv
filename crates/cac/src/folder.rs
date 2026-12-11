@@ -446,6 +446,25 @@ impl Assembly {
             .retain(|section| !self.dropped.contains(&section.id));
         if let Some((source, tags)) = &self.tags {
             let tags: BTreeSet<String> = tags.iter().cloned().collect();
+            // Shared content alone is not a variant: tags nothing carries
+            // are a typo, as with `cac build --tags`.
+            let matched = cv.sections.iter().any(|section| {
+                !section.tags.is_disjoint(&tags)
+                    || section
+                        .entries
+                        .iter()
+                        .any(|entry| !entry.tags.is_disjoint(&tags))
+            });
+            if !matched {
+                return Err(Error::Message(format!(
+                    "{}: `tags` names {}, which no section or entry carries",
+                    display(&sources.paths[*source]).display(),
+                    tags.iter()
+                        .map(|tag| format!("`{tag}`"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )));
+            }
             *cv = cv.variant(&tags).ok_or_else(|| {
                 Error::Message(format!(
                     "{}: `tags` keeps nothing; no section or entry is tagged {}",
