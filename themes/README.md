@@ -75,8 +75,8 @@ See the [shared theme contract](../docs/development/shared-theme-contract.md) fo
 
 Registry themes must follow the [shared-theme contract](../docs/development/shared-theme-contract.md): preserve every visible field and source order, handle mixed and optional content through generic fallback, and honor applicable common settings. Keep presentation labels in a theme-owned dictionary and document the language. Literal title comparisons must not select layouts. Installation location is independent of shared-theme suitability.
 
-Theme projects start with the same rich Ada Lovelace sample as the full sample CV (`cac new` writes a shorter one). Edit the generated `cv.md` to choose the content shown in `preview.jpg`; shared acceptance fixtures are separate.
+Theme projects start with the same rich Ada Lovelace sample as `cac init`. Edit the generated `cv.md` to choose the content shown in `preview.jpg`; shared acceptance fixtures are separate.
 
-Start with `cac theme init`, complete the manifest description, then run `cac theme test --shared` before `cac theme pack`. The shared fixture PDFs stay under `dist/` and outside the package. Conformance depends on preserving the documented CV data and honoring styling settings, without a version declaration.
+Start with `cac theme init`, complete the manifest description, then run `cac theme test --shared` before `cac theme pack`. The shared fixture PDFs stay under `offering/` and outside the package. Conformance depends on preserving the documented CV data and honoring styling settings, without a version declaration.
 
 CI renders the corpus for every registry theme, including theme-only changes. Review the complete, mixed, long, and settings PDFs for clipping, glyphs, order, page breaks, and readable repeated headers. A passing finite corpus supplements source review.
