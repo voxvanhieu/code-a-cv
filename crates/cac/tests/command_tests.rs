@@ -134,7 +134,12 @@ fn a_missing_theme_names_where_it_looked_and_the_next_command() {
         .code(1)
         .stderr(
             predicates::str::contains("theme `nope` was not found in ")
-                .and(predicates::str::contains(".cac/themes/nope"))
+                // The folder is named with the platform's separator.
+                .and(predicates::str::contains(if cfg!(windows) {
+                    ".cac\\themes\\nope"
+                } else {
+                    ".cac/themes/nope"
+                }))
                 .and(predicates::str::contains("the built-in themes"))
                 .and(predicates::str::contains("`cac theme list`"))
                 .and(predicates::str::contains("`cac theme install nope`")),
