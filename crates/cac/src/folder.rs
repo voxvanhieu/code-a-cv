@@ -321,6 +321,17 @@ impl Assembly {
                 self.front_sources.push((source, raw, line));
             }
         }
+        if !root && !body.trim().is_empty() && first_heading_level(&body) != Some(1) {
+            return Err(located(
+                path,
+                body_line
+                    + body
+                        .lines()
+                        .take_while(|line| line.trim().is_empty())
+                        .count(),
+                "a variant's body replaces the main CV's whole body, so it starts with the `# Name` heading; to change only header fields, use front matter",
+            ));
+        }
         if root || !body.trim().is_empty() {
             self.body = Some((source, body, body_line));
         }
@@ -1293,5 +1304,20 @@ mod tests {
             .replace('\\', "/");
         assert!(message.contains("experience.md"), "{message}");
         assert!(message.contains("line 4"), "{message}");
+    }
+
+    #[test]
+    fn a_variant_body_starts_with_the_name_heading() {
+        let (_directory, folder) = folder(&[
+            ("cv.md", "# Ada Lovelace\n\n{{skills}}\n"),
+            ("skills.md", "## Skills\n\n- Rust\n"),
+            ("vi/cv.md", "---\nlocale: vi\n---\n\nKỹ sư phần mềm.\n"),
+        ]);
+        let message = folder.load_with_notes(Some("vi")).unwrap_err().to_string();
+        assert!(message.contains("line 5"), "{message}");
+        assert!(
+            message.contains("a variant's body replaces the main CV's whole body, so it starts with the `# Name` heading"),
+            "{message}"
+        );
     }
 }

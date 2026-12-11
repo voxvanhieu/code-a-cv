@@ -61,8 +61,8 @@ then its own files. In a variant folder:
   `email: backend@example.com` in its front matter replaces the main CV's
   email, whether the main CV sets it in front matter or as an `Email:` line
   under the name, and `email:` with no value removes it. If the file has a
-  body, that body replaces the main CV's body, with its own
-  `{{placeholders}}`.
+  body, that body replaces the main CV's whole body, from its `# Name`
+  heading on, with its own `{{placeholders}}`.
 - Front matter can also shape the result:
 
   ```yaml
