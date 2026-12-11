@@ -35,7 +35,8 @@ Period: 2020-01–Present
 ```
 
 A line that is only `{{experience}}` in the main CV places the file there.
-Files no line places go after the CV's own sections, in file name order. The
+Files no line places go after the CV's own sections, in file name order,
+and `cac check` notes each one. The
 main CV can keep some sections inline and others in files; one section in
 both places is an error.
 

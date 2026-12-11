@@ -163,7 +163,7 @@ impl CvFolder {
                 assembly.files.insert(id, (sources.add(&path, depth), text));
             }
         }
-        let (text, origins) = assembly.join(&sources)?;
+        let (text, origins, appended) = assembly.join(&sources)?;
         let mut cv =
             cac_io::parse(&text, cac_io::InputFormat::Markdown).map_err(|error| match error {
                 ParseError::Markdown { line, message } => {
@@ -189,7 +189,20 @@ impl CvFolder {
                 }
             })?;
         }
-        let notes = assembly.shape(&mut cv, &sources)?;
+        let mut notes = assembly.shape(&mut cv, &sources)?;
+        // With an `order`, its own note covers the sections it leaves out.
+        if assembly.order.is_none() {
+            let main = assembly.body.as_ref().map_or(0, |(source, ..)| *source);
+            for (id, source) in appended {
+                if cv.sections.iter().any(|section| section.id == id) {
+                    notes.push(format!(
+                        "{} has no `{{{{{id}}}}}` line in {}, so section `{id}` goes after the others; add that line or an `order` to place it",
+                        display(&sources.paths[source]).display(),
+                        display(&sources.paths[main]).display()
+                    ));
+                }
+            }
+        }
         Ok((cv, notes))
     }
 }
@@ -314,9 +327,14 @@ impl Assembly {
         Ok(())
     }
 
-    /// The joined Markdown, and for each of its lines the file and line it
-    /// came from.
-    fn join(&self, sources: &Sources) -> Result<(String, Vec<(usize, usize)>)> {
+    /// The joined Markdown, for each of its lines the file and line it
+    /// came from, and the section files no `{{id}}` line placed, which go
+    /// at the end.
+    #[allow(clippy::type_complexity)]
+    fn join(
+        &self,
+        sources: &Sources,
+    ) -> Result<(String, Vec<(usize, usize)>, Vec<(String, usize)>)> {
         let mut out = Lines::default();
         // Front matter: one level's text verbatim when it alone has any and
         // uses no folder keys, so its errors keep their lines; otherwise the
@@ -410,12 +428,14 @@ impl Assembly {
             };
             out.section(id, *source, file, sources)?;
         }
+        let mut appended = Vec::new();
         for (id, (source, file)) in &self.files {
             if !placed.contains(id) {
                 out.section(id, *source, file, sources)?;
+                appended.push((id.clone(), *source));
             }
         }
-        Ok((out.text, out.origins))
+        Ok((out.text, out.origins, appended))
     }
 
     /// Apply `drop`, `tags` and `order` to the parsed CV.
@@ -1057,7 +1077,16 @@ mod tests {
         ]);
         let (cv, notes) = folder.load_with_notes(None).unwrap();
         assert_eq!(ids(&cv), ["skills", "education", "awards", "talks"]);
-        assert!(notes.is_empty());
+        assert_eq!(notes.len(), 2);
+        for (note, id) in notes.iter().zip(["awards", "talks"]) {
+            assert!(
+                note.contains(&format!("{id}.md has no `{{{{{id}}}}}` line in ")),
+                "{note}"
+            );
+            assert!(note.ends_with(&format!(
+                "cv.md, so section `{id}` goes after the others; add that line or an `order` to place it"
+            )));
+        }
     }
 
     #[test]
