@@ -139,10 +139,12 @@ pub fn to_markdown_with_style(cv: &CvDocument, style: MarkdownStyle) -> String {
                 let _ = write!(heading, " {{{}}}", parts.join(" "));
             }
         } else {
-            if !compact || !kind_is_default {
+            // The id and component a heading already implies go unsaid in
+            // either spelling.
+            if !kind_is_default {
                 let _ = writeln!(section_fields, "Kind: {}", section.kind.as_str());
             }
-            if !compact || !id_is_default {
+            if !id_is_default {
                 let _ = writeln!(section_fields, "Id: {}", escape_markdown(&section.id));
             }
         }
@@ -153,7 +155,7 @@ pub fn to_markdown_with_style(cv: &CvDocument, style: MarkdownStyle) -> String {
             output.push_str(&section_fields);
         }
         for entry in &section.entries {
-            write_entry(entry, compact, &mut output);
+            write_entry(entry, compact, &section.kind, &mut output);
         }
     }
     // Blocks join with exactly one blank line; directives that carry their
@@ -187,7 +189,12 @@ fn heading_line(level: usize, text: &str) -> String {
     format!("{} {}\n", "#".repeat(level), text)
 }
 
-fn write_entry(entry: &cac_core::Entry, compact: bool, output: &mut String) {
+fn write_entry(
+    entry: &cac_core::Entry,
+    compact: bool,
+    section_kind: &cac_core::SectionKind,
+    output: &mut String,
+) {
     // Text and prose entries with a body that only a directive can carry.
     // Their tags ride after the body as a comment: a `Tags:` field line
     // there would parse as a section field, not the entry's.
@@ -241,9 +248,6 @@ fn write_entry(entry: &cac_core::Entry, compact: bool, output: &mut String) {
         let _ = write!(heading_text, " {{#{id}}}");
     }
     let _ = write!(output, "\n{}", heading_line(3, &heading_text));
-    if !compact || !sugared_kind_implied(&kind) {
-        block.push_str(&format!("Kind: {kind}\n"));
-    }
     write_open_fields(&entry.fields, &mut block);
     // The primary slot is already the heading; never re-emit it.
     let primary_key = match kind.as_str() {
@@ -313,6 +317,18 @@ fn write_entry(entry: &cac_core::Entry, compact: bool, output: &mut String) {
         }
     }
     write_tag_field(&entry.tags, &mut block);
+    // The section's default entry kind goes unsaid, as long as the block
+    // still reads as fields without the `Kind:` line that would anchor it.
+    let implied = super::default_entry_kind(section_kind) == kind
+        && (block.is_empty()
+            || super::entries::entry_fields_recognized(
+                &block,
+                &kind,
+                !cac_core::is_native_kind(section_kind),
+            ));
+    if !implied {
+        block.insert_str(0, &format!("Kind: {kind}\n"));
+    }
     if !block.is_empty() {
         output.push('\n');
         output.push_str(&block);
@@ -329,13 +345,6 @@ fn write_entry(entry: &cac_core::Entry, compact: bool, output: &mut String) {
     if !output.ends_with('\n') {
         output.push('\n');
     }
-}
-
-/// Entry kinds whose default comes from the section title; the compact
-/// spelling omits the redundant `Kind:` only inside those sections, which
-/// the caller checks — under a heading entry the kind is always spelled.
-fn sugared_kind_implied(_kind: &str) -> bool {
-    false
 }
 
 /// A typed payload slot rendered as its field-line text: strings verbatim,

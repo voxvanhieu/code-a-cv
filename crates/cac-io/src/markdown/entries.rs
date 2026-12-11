@@ -562,6 +562,13 @@ fn entry_key_known(default_kind: &str, component: bool) -> impl Fn(&str) -> bool
     }
 }
 
+/// Whether `block`, written under an entry heading with no `Kind:` line,
+/// still reads as that entry's field block in a section whose entries
+/// default to `default_kind`; writers drop the implied `Kind:` only then.
+pub(super) fn entry_fields_recognized(block: &str, default_kind: &str, component: bool) -> bool {
+    field_block(block, 1, entry_key_known(default_kind, component), false).is_some()
+}
+
 fn section_key_known(key: &str) -> bool {
     matches!(key, "kind" | "id" | "tags")
 }

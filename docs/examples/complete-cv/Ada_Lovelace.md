@@ -11,7 +11,6 @@ Staff software engineer and technical leader with 14 years of experience buildin
 
 ### Distinguished Engineer, Analytical Engines Ltd
 
-Kind: experience
 2024-01–Present
 
 - Set technical direction for a platform used by **2,400 engineers** across 18 product groups and reduced median deployment lead time from 46 minutes to 11 minutes
@@ -22,7 +21,6 @@ Kind: experience
 
 ### Principal Software Engineer, Analytical Engines Ltd
 
-Kind: experience
 2021-03–2023-12
 
 - Replaced 27 bespoke deployment pipelines with a shared Rust and TypeScript platform, cutting maintenance effort by 6,800 hours annually
@@ -33,7 +31,6 @@ Kind: experience
 
 ### Senior Software Engineer, Difference Engine Co
 
-Kind: experience
 2017-07–2021-02
 
 - Built an event-processing service sustaining 120,000 messages per second with a p99 latency below 85 milliseconds
@@ -44,7 +41,6 @@ Kind: experience
 
 ### Software Engineer, Difference Engine Co
 
-Kind: experience
 2013-09–2017-06
 
 - Delivered the company's first self-service continuous-delivery pipeline, increasing release frequency from weekly to 18 times per day
@@ -54,7 +50,6 @@ Kind: experience
 
 ### Graduate Software Engineer, Babbage Systems
 
-Kind: experience
 2011-07–2013-08
 
 - Developed monitoring tools that detected stalled batch processing 23 minutes earlier on average
@@ -65,7 +60,6 @@ Kind: experience
 
 ### MSc Advanced Computing, Imperial College London
 
-Kind: education
 2010-09–2011-06
 
 - Graduated with distinction and received the departmental award for the highest-scoring distributed systems dissertation
@@ -73,7 +67,6 @@ Kind: education
 
 ### BSc Computer Science and Mathematics, University of London
 
-Kind: education
 2007-09–2010-06
 
 - First-class honours; ranked 3rd in a cohort of 186 students
@@ -81,7 +74,6 @@ Kind: education
 
 ### Visiting Student, École Polytechnique
 
-Kind: education
 2009-01–2009-06
 
 - Completed graduate seminars in programming-language semantics and fault-tolerant systems
@@ -90,7 +82,6 @@ Kind: education
 
 ### Reproducible Release Toolkit
 
-Kind: project
 2019-01–Present
 
 - Built a cross-platform release pipeline used by 18 open-source projects and more than 4,000 downstream repositories
@@ -99,7 +90,6 @@ Kind: project
 
 ### Chronicle Event Store
 
-Kind: project
 2020-05–2023-10
 
 - Designed an append-only event store handling 2.1 terabytes of compressed history with point-in-time reconstruction
@@ -108,7 +98,6 @@ Kind: project
 
 ### Accessible Documentation Search
 
-Kind: project
 2018-02–2020-12
 
 - Created a static search index for technical documentation with keyboard navigation and screen-reader announcements
@@ -116,7 +105,6 @@ Kind: project
 
 ### Temporal Expression Parser
 
-Kind: project
 2016–2018
 
 - Implemented locale-aware parsing for partial dates, open-ended ranges, and calendar precision
@@ -126,7 +114,6 @@ Kind: project
 
 ### Reproducible Builds for Small Engineering Teams
 
-Kind: publication
 2022-10
 
 - Published a 42-page practical guide to build isolation, artifact verification, and release automation
@@ -134,7 +121,6 @@ Kind: publication
 
 ### Operating Multi-Region Control Planes Without Losing Sleep
 
-Kind: publication
 2021-03
 
 - Presented failure-injection results from 320 controlled experiments across 5 regions
@@ -142,7 +128,6 @@ Kind: publication
 
 ### Schema Evolution in Long-Lived Event Streams
 
-Kind: publication
 2019-11
 
 - Co-authored a peer-reviewed paper comparing 7 migration strategies across 12 production datasets
@@ -150,7 +135,6 @@ Kind: publication
 
 ### A Practical Taxonomy of Deployment Failures
 
-Kind: publication
 2017
 
 - Analyzed 3,200 failed deployments and identified controls that reduced repeat failures by 44%
@@ -159,37 +143,25 @@ Kind: publication
 
 ### Programming languages
 
-Kind: skill-group
-
 - Rust, TypeScript, Python, Go, SQL, Bash, and Typst
 
 ### Distributed systems
-
-Kind: skill-group
 
 - Event streaming, consensus fundamentals, idempotency, backpressure, partitioning, replication, and failure injection
 
 ### Data platforms
 
-Kind: skill-group
-
 - PostgreSQL, SQLite, Kafka, object storage, data retention, online migrations, and performance profiling
 
 ### Delivery and security
-
-Kind: skill-group
 
 - GitHub Actions, supply-chain security, SLSA provenance, artifact signing, container platforms, and policy as code
 
 ### Engineering leadership
 
-Kind: skill-group
-
 - Technical strategy, architecture reviews, incident management, mentoring, hiring, roadmaps, and cross-team facilitation
 
 ### Languages
-
-Kind: skill-group
 
 - English (native), French (professional), Vietnamese (conversational), and Russian (basic)
 
@@ -197,7 +169,6 @@ Kind: skill-group
 
 ### Technical Advisor, Open Computing Foundation
 
-Kind: custom
 2024-01–Present
 
 - Advise 9 maintainer teams on release security, contributor workflows, funding priorities, and project governance
@@ -205,7 +176,6 @@ Kind: custom
 
 ### Board Member, London Computing Education Trust
 
-Kind: custom
 2020-05–2023-12
 
 - Oversaw a £1.8 million annual program serving 6,200 students in 73 schools
@@ -213,7 +183,6 @@ Kind: custom
 
 ### Volunteer Mentor, Code Together
 
-Kind: custom
 2015-09–Present
 
 - Mentored 46 early-career engineers through six-month technical and career-development programs
@@ -223,21 +192,18 @@ Kind: custom
 
 ### Engineering Impact Award, Analytical Engines Ltd
 
-Kind: custom
 2023-12–2023-12
 
 - Recognized for organization-wide improvements to deployment safety and developer productivity
 
 ### Open Infrastructure Community Award
 
-Kind: custom
 2021-06–2021-06
 
 - Honoured for sustained maintenance of reproducible release tooling used across multiple ecosystems
 
 ### Distinguished Paper Award, Systems Practice Conference
 
-Kind: custom
 2019-11–2019-11
 
 - Selected from 84 accepted papers for practical impact and reproducibility
@@ -246,14 +212,12 @@ Kind: custom
 
 ### Designing for Failure, Not Just Success
 
-Kind: custom
 2024–Present
 
 - Delivered the workshop 8 times to more than 360 engineers with an average participant rating of 4.8 out of 5
 
 ### Production Readiness for Distributed Services
 
-Kind: custom
 2021–2023
 
 - Created a 6-module internal curriculum covering observability, capacity, recovery, dependency risk, and safe rollouts
@@ -261,7 +225,6 @@ Kind: custom
 
 ### Guest Lecturer, University of London
 
-Kind: custom
 2018–2022
 
 - Taught annual lectures on event-driven architecture, operational design, and engineering ethics
@@ -270,7 +233,6 @@ Kind: custom
 
 ### Maintainer, Reproducible Release Toolkit
 
-Kind: custom
 2019–Present
 
 - Reviewed 740 pull requests from 126 contributors and published 58 signed releases
@@ -278,7 +240,6 @@ Kind: custom
 
 ### Contributor, Rust ecosystem
 
-Kind: custom
 2016–Present
 
 - Contributed fixes and documentation to libraries for serialization, command-line parsing, dates, and structured logging
@@ -288,14 +249,12 @@ Kind: custom
 
 ### Cloud Security Professional
 
-Kind: custom
 2023–2023
 
 - Renewed through continuing education in identity, cryptography, threat modeling, and incident response
 
 ### Kubernetes Administrator
 
-Kind: custom
 2020–2023
 
 - Completed performance-based certification covering cluster operations, networking, storage, and troubleshooting

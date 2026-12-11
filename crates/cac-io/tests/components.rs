@@ -195,3 +195,21 @@ fn replacing_a_profile_field_swaps_or_removes_its_value() {
     let error = cac_io::replace_profile_field(&mut cv, "website", "not a url", 7).unwrap_err();
     assert!(error.to_string().contains("line 7"), "{error}");
 }
+
+#[test]
+fn the_writer_leaves_out_a_kind_the_section_implies() {
+    let source = "# Ada\n\n## Experience\n\n### Engineer\nOrganization: Acme\nPeriod: 2020–2021\n\n### Talk {#talk}\nKind: custom\nVenue: RustConf\n\n### Side project\nKind: project\nPeriod: 2019–2020\n\n## Awards\n\n### Prize\nJury: Royal Society\n";
+    let cv = markdown(source);
+    for style in [MarkdownStyle::Explicit, MarkdownStyle::Compact] {
+        let written = to_markdown_with_style(&cv, style);
+        assert_eq!(markdown(&written), cv, "{written}");
+        assert!(!written.contains("Kind: experience"), "{written}");
+        assert!(!written.contains("Id: experience"), "{written}");
+        assert!(written.contains("Kind: project"), "{written}");
+        // Only open fields: the Kind line is what makes them fields.
+        assert!(
+            written.contains("Kind: custom\nVenue: RustConf"),
+            "{written}"
+        );
+    }
+}

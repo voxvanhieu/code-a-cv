@@ -150,6 +150,8 @@ rules F and G — not a separate mode:
 
 `cac fmt` converts between spellings: `--style explicit` writes every field
 (diff-friendly, lossless); `--style compact` uses sugar where unambiguous.
+Neither writes a `Kind:` or `Id:` the heading already implies: an entry
+under `## Experience` is a job without saying so.
 `parse(compact(x)) == parse(explicit(x)) == parse(x)` is a property test
 (Q2). Formatted output is formatter-stable: a blank line after every heading,
 one paragraph per field block, a Prettier and markdownlint fixed point

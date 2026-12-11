@@ -1431,7 +1431,8 @@ fn formatter_canonicalizes_markdown_and_uses_project_source_format() {
         .assert()
         .success();
     // The canonical explicit spelling: fields spelled, a blank line after
-    // every heading, trailing blank lines gone. The data is unchanged.
+    // every heading, trailing blank lines gone, and no `Kind:` or `Id:`
+    // the heading already implies. The data is unchanged.
     let formatted = fs::read_to_string(&path).unwrap();
     let reparsed = Command::cargo_bin("cac")
         .unwrap()
@@ -1440,7 +1441,9 @@ fn formatter_canonicalizes_markdown_and_uses_project_source_format() {
         .assert()
         .success();
     let _ = reparsed;
-    assert!(formatted.contains("## Skills\n\nKind: skills"));
+    assert!(formatted.contains("## Skills\n\n"));
+    assert!(!formatted.contains("Kind: skills"), "{formatted}");
+    assert!(!formatted.contains("Id: skills"), "{formatted}");
     assert!(!formatted.ends_with("\n\n"));
     for (filename, source) in [
         ("cv.json", "{\"profile\":{\"name\":\"Анна\"}}"),
