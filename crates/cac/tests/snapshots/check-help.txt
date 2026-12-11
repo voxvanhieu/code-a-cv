@@ -1,9 +1,9 @@
 Check CV content
 
-Usage: cac check [OPTIONS] [FILE]
+Usage: cac check [OPTIONS] [CV]
 
 Arguments:
-  [FILE]  Read a CV source file; defaults to the project's CV; use - for stdin
+  [CV]  Check a variant folder (like backend) or a CV file; defaults to the project's CV; use - for stdin
 
 Options:
       --input-format <FORMAT>  Set the input format; stdin defaults to markdown [possible values: markdown, yaml, json, toml, jsonresume]
@@ -14,5 +14,6 @@ Options:
 
 Examples:
   cac check
+  cac check backend
   cac check cv.json --strict
   cat cv.md | cac check -

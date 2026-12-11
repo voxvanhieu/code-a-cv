@@ -31,6 +31,7 @@ See [checking and formatting](checking-and-formatting.md) for output and exit st
 |---|---|
 | Create a project or import an existing CV | [Starting a CV](getting-started.md) |
 | Write headings, fields, dates, prose, and theme-defined sections | [FieldMark syntax](fieldmark.md) |
+| Split a CV into section files and build variants | [CV folders and variants](cv-folders.md) |
 | Inspect parsed data and check content | [Checking and formatting](checking-and-formatting.md#check-content) |
 | Format a source file or enforce its formatting | [Formatting source files](checking-and-formatting.md#format-source-files) |
 | Export PDF/HTML and configure output | [Building and settings](building.md) |

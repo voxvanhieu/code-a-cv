@@ -7,20 +7,26 @@ use clap::{Args as ClapArgs, ValueEnum};
 use crate::cli::CvFormat;
 use crate::commands::schema;
 use crate::error::Result;
+use crate::folder;
 use crate::project::{self, Project};
-use crate::source::{input_stem, is_stdio, print_result, read_cv};
+use crate::source::{is_stdio, print_result};
 
 pub const ABOUT: &str = "Validate and render a CV as PDF or HTML";
-pub const AFTER_HELP: &str =
-    "Examples:\n  cac build\n  cac build cv.yaml --format pdf,html\n  cat cv.md | cac build -";
+pub const AFTER_HELP: &str = "Examples:\n  cac build\n  cac build backend\n  cac build --all --format pdf,html\n  cac build cv.yaml\n  cat cv.md | cac build -";
 
 #[derive(ClapArgs)]
 pub struct Args {
     #[arg(
-        value_name = "FILE",
-        help = "Read a CV source file; defaults to the project's CV (settings `root`, then cv.md); use - for stdin"
+        value_name = "CV",
+        help = "Build a variant folder (like backend or backend/senior) or a CV file; defaults to the project's CV (settings `root`, then cv.md); use - for stdin"
     )]
     input: Option<PathBuf>,
+    #[arg(
+        long,
+        conflicts_with = "input",
+        help = "Build the CV and every variant in its folder"
+    )]
+    all: bool,
     #[arg(
         long,
         value_name = "FORMAT",
@@ -54,7 +60,7 @@ pub struct Args {
         long,
         value_name = "TAGS",
         value_delimiter = ',',
-        help = "Build a job-specific variant: keep shared content plus everything tagged with any of TAGS, drop the rest, and name the artifact after the variant"
+        help = "Keep shared content plus everything tagged with any of TAGS, drop the rest, and add the tags to the artifact name"
     )]
     tags: Vec<String>,
     #[arg(
@@ -82,8 +88,21 @@ pub fn run(args: Args) -> Result<()> {
         Some(path) => Project::with_settings(path)?,
         None => Project::discover(&project::start_for(args.input.as_deref()))?,
     };
-    let input = args.input.clone().unwrap_or_else(|| project.cv_path());
-    let cv = read_cv(&input, args.input_format)?;
+    let loaded = if args.all {
+        if to_stdout {
+            return Err(crate::error::Error::Message(
+                "`-o -` writes one CV to standard output; build variants one at a time, or leave out `-o -`"
+                    .into(),
+            ));
+        }
+        folder::load_all(&project.cv_path(), args.input_format)?
+    } else {
+        vec![folder::load_input(
+            &project,
+            args.input.as_deref(),
+            args.input_format,
+        )?]
+    };
     // Only once there is a CV to build: a mistyped command in an empty
     // folder must not leave a .cac directory behind.
     if to_stdout {
@@ -93,98 +112,114 @@ pub fn run(args: Args) -> Result<()> {
     }
     let output = args.output.clone().unwrap_or_else(|| project.output_dir());
     let settings = project.settings.clone();
-    let mut stem = settings
-        .naming
-        .as_deref()
-        .map_or_else(|| input_stem(&input).to_owned(), str::to_owned);
-    let cv = if args.tags.is_empty() {
-        cv
-    } else {
-        // The variant name comes from the normalized, deduplicated, sorted
-        // set, so `--tags a,b` and `--tags b,a` build the same artifact;
-        // joining with `_` (which a tag cannot contain) keeps different
-        // sets from spelling the same name. Tags normalize to lowercase
-        // when parsed, so `--tags Backend` selects `backend`.
-        let tags: std::collections::BTreeSet<String> = args
-            .tags
-            .iter()
-            .filter_map(|tag| normalize_variant_tag(tag))
-            .collect();
-        for tag in &tags {
-            if let Err(message) = valid_variant_tag(tag) {
-                return Err(crate::error::Error::Message(message));
-            }
-        }
-        let listed = tags.iter().cloned().collect::<Vec<_>>().join(", ");
-        // Shared content alone is not a variant: a tag set that matches
-        // nothing is a typo, and the diagnostic fires instead of writing a
-        // coincidental artifact.
-        let matched = cv.sections.iter().any(|section| {
-            !section.tags.is_disjoint(&tags)
-                || section
-                    .entries
-                    .iter()
-                    .any(|entry| !entry.tags.is_disjoint(&tags))
-        });
-        if !matched {
-            return Err(crate::error::Error::NoTagMatches(listed));
-        }
-        let kept = if args.only_tagged {
-            cv.only_tagged_variant(&tags)
-        } else {
-            cv.variant(&tags)
-        }
-        .ok_or(crate::error::Error::NoTagMatches(listed))?;
-        let variant = tags.iter().cloned().collect::<Vec<_>>().join("_");
-        status(to_stdout, &format!("VARIANT {variant}"));
-        stem = format!("{stem}-{variant}");
-        kept
-    };
-    let render_options = project.render_options(settings);
+    let tags = variant_tags(&args.tags)?;
+    let render_options = project.render_options(settings.clone());
     let resolved_style = cac_render::resolved_style_with_theme(&render_options)?;
-    if to_stdout {
-        // Standard output carries only the document; status goes to stderr.
-        let format = args.formats[0];
-        let bytes = match format {
-            OutputFormat::Pdf => {
-                let rendered = cac_render::render_pdf_with_options(&cv, &render_options)?;
-                status(
-                    true,
-                    &format!("THEME {} ({})", rendered.theme, rendered.theme_source),
-                );
-                rendered.bytes
-            }
-            OutputFormat::Html => {
-                cac_render::render_html_for_sheet(&cv, &resolved_style).into_bytes()
-            }
-        };
-        let mut stdout = std::io::stdout().lock();
-        stdout.write_all(&bytes)?;
-        stdout.flush()?;
-        return Ok(());
-    }
-    fs::create_dir_all(&output)?;
-    for format in args.formats {
-        let path = match format {
-            OutputFormat::Pdf => {
-                let rendered = cac_render::render_pdf_with_options(&cv, &render_options)?;
-                println!("THEME {} ({})", rendered.theme, rendered.theme_source);
-                let path = output.join(format!("{stem}.pdf"));
-                fs::write(&path, rendered.bytes)?;
-                path
-            }
-            OutputFormat::Html => {
-                let path = output.join(format!("{stem}.html"));
-                fs::write(
-                    &path,
-                    cac_render::render_html_for_sheet(&cv, &resolved_style),
-                )?;
-                path
+    for loaded in loaded {
+        let mut stem = settings.naming.clone().unwrap_or(loaded.stem);
+        if let Some(variant) = &loaded.variant {
+            status(to_stdout, &format!("VARIANT {variant}"));
+            stem = format!("{stem}-{}", variant.replace('/', "-"));
+        }
+        let cv = match &tags {
+            None => loaded.cv,
+            Some(tags) => {
+                let listed = tags.iter().cloned().collect::<Vec<_>>().join(", ");
+                // Shared content alone is not a variant: a tag set that
+                // matches nothing is a typo, and the diagnostic fires
+                // instead of writing a coincidental artifact.
+                let cv = loaded.cv;
+                let matched = cv.sections.iter().any(|section| {
+                    !section.tags.is_disjoint(tags)
+                        || section
+                            .entries
+                            .iter()
+                            .any(|entry| !entry.tags.is_disjoint(tags))
+                });
+                if !matched {
+                    return Err(crate::error::Error::NoTagMatches(listed));
+                }
+                let kept = if args.only_tagged {
+                    cv.only_tagged_variant(tags)
+                } else {
+                    cv.variant(tags)
+                }
+                .ok_or(crate::error::Error::NoTagMatches(listed))?;
+                let name = tags.iter().cloned().collect::<Vec<_>>().join("_");
+                status(to_stdout, &format!("VARIANT {name}"));
+                stem = format!("{stem}-{name}");
+                kept
             }
         };
-        print_result("built", &path);
+        if to_stdout {
+            return write_stdout(&cv, args.formats[0], &render_options, &resolved_style);
+        }
+        fs::create_dir_all(&output)?;
+        for format in &args.formats {
+            let path = match format {
+                OutputFormat::Pdf => {
+                    let rendered = cac_render::render_pdf_with_options(&cv, &render_options)?;
+                    println!("THEME {} ({})", rendered.theme, rendered.theme_source);
+                    let path = output.join(format!("{stem}.pdf"));
+                    fs::write(&path, rendered.bytes)?;
+                    path
+                }
+                OutputFormat::Html => {
+                    let path = output.join(format!("{stem}.html"));
+                    fs::write(
+                        &path,
+                        cac_render::render_html_for_sheet(&cv, &resolved_style),
+                    )?;
+                    path
+                }
+            };
+            print_result("built", &path);
+        }
     }
     Ok(())
+}
+
+/// Standard output carries only the document; status goes to stderr.
+fn write_stdout(
+    cv: &cac_core::CvDocument,
+    format: OutputFormat,
+    render_options: &cac_render::RenderOptions,
+    resolved_style: &cac_render::ResolvedStyle,
+) -> Result<()> {
+    let bytes = match format {
+        OutputFormat::Pdf => {
+            let rendered = cac_render::render_pdf_with_options(cv, render_options)?;
+            status(
+                true,
+                &format!("THEME {} ({})", rendered.theme, rendered.theme_source),
+            );
+            rendered.bytes
+        }
+        OutputFormat::Html => cac_render::render_html_for_sheet(cv, resolved_style).into_bytes(),
+    };
+    let mut stdout = std::io::stdout().lock();
+    stdout.write_all(&bytes)?;
+    stdout.flush()?;
+    Ok(())
+}
+
+/// The `--tags` set, normalized, deduplicated and sorted, so `--tags a,b`
+/// and `--tags b,a` build the same artifact. Tags normalize to lowercase
+/// when parsed, so `--tags Backend` selects `backend`.
+fn variant_tags(tags: &[String]) -> Result<Option<std::collections::BTreeSet<String>>> {
+    if tags.is_empty() {
+        return Ok(None);
+    }
+    let tags: std::collections::BTreeSet<String> = tags
+        .iter()
+        .filter_map(|tag| normalize_variant_tag(tag))
+        .collect();
+    for tag in &tags {
+        if let Err(message) = valid_variant_tag(tag) {
+            return Err(crate::error::Error::Message(message));
+        }
+    }
+    Ok(Some(tags))
 }
 
 /// A status line: on stdout normally, on stderr when stdout carries the

@@ -1,7 +1,7 @@
 use cac_io::InputFormat;
 use clap::{ArgAction, Parser, Subcommand, ValueEnum};
 
-use crate::commands::{build, check, convert, fmt, init, schema, theme};
+use crate::commands::{build, check, convert, fmt, init, schema, theme, variants};
 use crate::error::Result;
 
 #[derive(Parser)]
@@ -43,6 +43,8 @@ enum Command {
     Schema,
     #[command(about = theme::ABOUT, after_help = theme::AFTER_HELP)]
     Theme(theme::Args),
+    #[command(about = variants::ABOUT, after_help = variants::AFTER_HELP)]
+    Variants(variants::Args),
 }
 
 impl Cli {
@@ -55,6 +57,7 @@ impl Cli {
             Command::Fmt(args) => fmt::run(args),
             Command::Schema => schema::run(),
             Command::Theme(args) => theme::run(args),
+            Command::Variants(args) => variants::run(args),
         }
     }
 }

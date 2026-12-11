@@ -14,7 +14,9 @@ cac build cv.md --output previews
 ```
 
 `cac build` selects the `root` in `.cac/settings.json`, falling back to `cv.md`.
-An explicit filename selects that source. Output defaults to the project's `dist/`;
+An explicit filename selects that source, and a variant name or folder
+(`cac build backend`) builds that variant; `cac build --all` builds the CV and
+every variant. See [CV folders and variants](cv-folders.md). Output defaults to the project's `dist/`;
 existing artifacts with the same names are replaced. HTML uses the HTML renderer;
 Typst theme layouts and PDF typography settings apply to PDF output.
 

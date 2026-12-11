@@ -1,0 +1,858 @@
+//! A CV folder: the main CV, its section files, and its variants.
+//!
+//! The folder that holds the main CV (`cv.md`) may also hold one file per
+//! section, named for the section's id (`experience.md` holds
+//! `## Experience {.experience}`). A line `{{experience}}` in the main CV
+//! places that file; files no line places go after the CV's sections.
+//!
+//! A sub-folder is a variant, named for the folder (`backend/`, and
+//! `backend/senior/` inside it). A variant holds the files it changes: a
+//! section file replaces the one with the same name or adds a section, and
+//! a file named like the main CV changes the front matter key by key and,
+//! when it has a body, replaces the main body. Front matter in a variant can
+//! also `drop` sections, put them in an `order`, and keep content for some
+//! `tags`. Nested variants apply on top of their parent.
+//!
+//! Everything is joined into one Markdown text and parsed once, so a CV
+//! split into files reads exactly like the same CV in one file. Parse
+//! errors point back at the file and line they came from.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use cac_core::CvDocument;
+use cac_io::ParseError;
+use serde_yaml_ng::{Mapping, Value};
+
+use crate::cli::CvFormat;
+use crate::error::{Error, Result};
+use crate::project::Project;
+use crate::source::{display, input_stem, is_stdio, read_cv, read_source};
+
+/// Folder names that are never variants: build output and shared files.
+const RESERVED: [&str; 2] = ["dist", "assets"];
+
+/// A CV folder, found from its main CV file.
+pub struct CvFolder {
+    /// The main CV file, as given.
+    pub main: PathBuf,
+    /// The folder that holds it.
+    pub dir: PathBuf,
+}
+
+/// One variant of a CV folder.
+pub struct Variant {
+    /// The variant's name: its folder path with `/`, like `backend/senior`.
+    pub name: String,
+    /// The Markdown files it holds directly.
+    pub files: Vec<String>,
+}
+
+impl CvFolder {
+    pub fn new(main: &Path) -> Self {
+        let dir = main
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .map_or_else(|| PathBuf::from("."), Path::to_path_buf);
+        Self {
+            main: main.to_path_buf(),
+            dir,
+        }
+    }
+
+    fn main_name(&self) -> &std::ffi::OsStr {
+        self.main.file_name().unwrap_or_default()
+    }
+
+    /// Every variant in the folder, parents before their children.
+    pub fn variants(&self) -> Result<Vec<Variant>> {
+        let mut variants = Vec::new();
+        self.collect_variants(&self.dir, "", &mut variants)?;
+        Ok(variants)
+    }
+
+    fn collect_variants(&self, dir: &Path, prefix: &str, out: &mut Vec<Variant>) -> Result<()> {
+        let mut children = Vec::new();
+        for entry in fs::read_dir(dir)? {
+            let entry = entry?;
+            let name = entry.file_name();
+            let Some(name) = name.to_str() else { continue };
+            if entry.file_type()?.is_dir() && is_variant_folder_name(name) {
+                children.push((name.to_owned(), inside(dir, name)));
+            }
+        }
+        children.sort();
+        for (name, path) in children {
+            let full = if prefix.is_empty() {
+                name
+            } else {
+                format!("{prefix}/{name}")
+            };
+            let mut files = markdown_files(&path)?;
+            files.sort();
+            let mut nested = Vec::new();
+            self.collect_variants(&path, &full, &mut nested)?;
+            if !files.is_empty() || !nested.is_empty() {
+                out.push(Variant { name: full, files });
+                out.extend(nested);
+            }
+        }
+        Ok(())
+    }
+
+    /// The folder of a variant, or an error that lists the variants there are.
+    fn variant_dir(&self, name: &str) -> Result<PathBuf> {
+        let known = self.variants()?;
+        if known.iter().any(|variant| variant.name == name) {
+            let mut dir = self.dir.clone();
+            for part in name.split('/') {
+                dir = inside(&dir, part);
+            }
+            return Ok(dir);
+        }
+        Err(Error::Message(unknown_variant(name, &known)))
+    }
+
+    /// Join the folder, with `variant` applied, into one CV, with notes
+    /// for `cac check`: sections an `order` leaves out, which go after the
+    /// listed ones.
+    pub fn load_with_notes(&self, variant: Option<&str>) -> Result<(CvDocument, Vec<String>)> {
+        let mut levels = vec![self.dir.clone()];
+        if let Some(name) = variant {
+            let target = self.variant_dir(name)?;
+            let mut dir = self.dir.clone();
+            for part in name.split('/') {
+                dir = inside(&dir, part);
+                levels.push(dir.clone());
+            }
+            debug_assert_eq!(dir, target);
+        }
+        let mut sources = Sources::default();
+        let mut assembly = Assembly::default();
+        for (depth, dir) in levels.iter().enumerate() {
+            let main = inside(dir, self.main_name());
+            if depth == 0 || main.is_file() {
+                let text = read_source(&main)?;
+                assembly.add_main(sources.add(&main, depth), &main, &text, depth == 0)?;
+            }
+            for file in markdown_files(dir)? {
+                let path = inside(dir, &file);
+                let id = file.trim_end_matches(".md").to_owned();
+                if path.file_name() == Some(self.main_name()) {
+                    continue;
+                }
+                let text = read_source(&path)?;
+                if first_heading_level(&text) == Some(1) {
+                    // Another whole CV beside this one, not a section.
+                    continue;
+                }
+                assembly.dropped.remove(&id);
+                assembly.files.insert(id, (sources.add(&path, depth), text));
+            }
+        }
+        let (text, origins) = assembly.join(&sources)?;
+        let mut cv =
+            cac_io::parse(&text, cac_io::InputFormat::Markdown).map_err(|error| match error {
+                ParseError::Markdown { line, message } => {
+                    let (source, line) = origins
+                        .get(line.saturating_sub(1))
+                        .copied()
+                        .unwrap_or((0, line));
+                    Error::SourceParse {
+                        path: sources.paths[source].clone(),
+                        error: ParseError::Markdown { line, message },
+                    }
+                }
+                other => Error::SourceParse {
+                    path: self.main.clone(),
+                    error: other,
+                },
+            })?;
+        let notes = assembly.shape(&mut cv, &sources)?;
+        Ok((cv, notes))
+    }
+}
+
+/// `dir/name`, without a leading `./` when `dir` is the working directory,
+/// so messages name `backend/skills.md`.
+fn inside(dir: &Path, name: impl AsRef<Path>) -> PathBuf {
+    if dir == Path::new(".") {
+        name.as_ref().to_path_buf()
+    } else {
+        dir.join(name)
+    }
+}
+
+/// The files a CV was joined from, by index.
+#[derive(Default)]
+struct Sources {
+    paths: Vec<PathBuf>,
+    /// How deep each file's folder is: 0 for the CV folder, 1 for a
+    /// variant, 2 for a variant inside it.
+    depths: Vec<usize>,
+}
+
+impl Sources {
+    fn add(&mut self, path: &Path, depth: usize) -> usize {
+        self.paths.push(path.to_path_buf());
+        self.depths.push(depth);
+        self.paths.len() - 1
+    }
+
+    fn label(&self, source: usize, line: usize) -> String {
+        format!("{}:{line}", display(&self.paths[source]).display())
+    }
+}
+
+/// What the folder's levels add up to, before it is joined.
+#[derive(Default)]
+struct Assembly {
+    /// Front matter, merged key by key, with where each level's began.
+    front: Mapping,
+    /// The levels that had front matter: (source, raw text, first line).
+    front_sources: Vec<(usize, String, usize)>,
+    /// The body of the deepest main file that has one.
+    body: Option<(usize, String, usize)>,
+    /// Section files by id; a deeper level's file replaces its parent's.
+    files: BTreeMap<String, (usize, String)>,
+    dropped: BTreeSet<String>,
+    /// Who dropped each id, for the error when it names no section.
+    dropped_by: BTreeMap<String, usize>,
+    order: Option<(usize, Vec<String>)>,
+    tags: Option<(usize, Vec<String>)>,
+}
+
+impl Assembly {
+    fn add_main(&mut self, source: usize, path: &Path, text: &str, root: bool) -> Result<()> {
+        let (front, body, body_line) = split_front_matter(text);
+        if let Some((raw, line)) = front {
+            let mapping = match serde_yaml_ng::from_str::<Value>(&raw) {
+                Ok(Value::Mapping(mapping)) => mapping,
+                Ok(Value::Null) => Mapping::new(),
+                Ok(_) => {
+                    return Err(located(
+                        path,
+                        line,
+                        "front matter must be a mapping of keys to values",
+                    ));
+                }
+                Err(error) => {
+                    let at = error.location().map_or(line, |at| line + at.line());
+                    return Err(located(path, at, &format!("invalid front matter: {error}")));
+                }
+            };
+            for (key, value) in mapping {
+                let name = key.as_str().map(str::to_ascii_lowercase);
+                match name.as_deref() {
+                    Some("drop") => {
+                        for id in id_list(path, line, "drop", &value)? {
+                            self.dropped_by.insert(id.clone(), source);
+                            self.dropped.insert(id);
+                        }
+                    }
+                    Some("order") => {
+                        self.order = Some((source, id_list(path, line, "order", &value)?));
+                    }
+                    Some("tags") => {
+                        self.tags = Some((source, id_list(path, line, "tags", &value)?));
+                    }
+                    _ => {
+                        self.front.insert(key, value);
+                    }
+                }
+            }
+            self.front_sources.push((source, raw, line));
+        }
+        if root || !body.trim().is_empty() {
+            self.body = Some((source, body, body_line));
+        }
+        Ok(())
+    }
+
+    /// The joined Markdown, and for each of its lines the file and line it
+    /// came from.
+    fn join(&self, sources: &Sources) -> Result<(String, Vec<(usize, usize)>)> {
+        let mut out = Lines::default();
+        // Front matter: one level's text verbatim when it alone has any and
+        // uses no folder keys, so its errors keep their lines; otherwise the
+        // merged mapping, whose errors point at the first file.
+        let verbatim = match self.front_sources.as_slice() {
+            [(source, raw, line)] if self.front.len() == count_keys(raw) => {
+                Some((*source, raw.as_str(), *line))
+            }
+            _ => None,
+        };
+        if let Some((source, raw, line)) = verbatim {
+            out.push("---", source, line.saturating_sub(1).max(1));
+            for (offset, text) in raw.lines().enumerate() {
+                out.push(text, source, line + offset);
+            }
+            out.push("---", source, line + raw.lines().count());
+        } else if !self.front.is_empty() {
+            let (source, _, line) = self.front_sources[0];
+            let raw = serde_yaml_ng::to_string(&self.front)?;
+            out.push("---", source, line);
+            for text in raw.lines() {
+                out.push(text, source, line);
+            }
+            out.push("---", source, line);
+        }
+        let (body_source, body, body_line) = self.body.as_ref().expect("the root sets a body");
+        let mut placed = BTreeSet::new();
+        let mut fence = Fence::default();
+        // While an inline section a variant's file replaces is skipped.
+        let mut skipping = false;
+        for (offset, text) in body.lines().enumerate() {
+            let line = body_line + offset;
+            let at = || sources.label(*body_source, line);
+            if fence.track(text) {
+                if !skipping {
+                    out.push(text, *body_source, line);
+                }
+                continue;
+            }
+            let level = heading_level(text);
+            if skipping && (level.is_some_and(|level| level <= 2) || placeholder(text).is_some()) {
+                skipping = false;
+            }
+            if level == Some(2)
+                && let Some(id) = cac_io::heading_section_id(text.trim_start()[2..].trim())
+                && let Some((source, file)) = self.files.get(&id)
+            {
+                // A variant's section file replaces the section the main CV
+                // writes inline; in the same folder that is two copies.
+                if sources.depths[*source] <= sources.depths[*body_source] {
+                    return Err(Error::Message(format!(
+                        "{}: section `{id}` is written here and in `{}`; keep one of them",
+                        at(),
+                        display(&sources.paths[*source]).display()
+                    )));
+                }
+                if !placed.insert(id.clone()) {
+                    return Err(Error::Message(format!(
+                        "{}: section `{id}` is already placed above; place each section file once",
+                        at()
+                    )));
+                }
+                out.section(&id, *source, file, sources)?;
+                skipping = true;
+                continue;
+            }
+            if skipping {
+                continue;
+            }
+            let Some(id) = placeholder(text) else {
+                out.push(text, *body_source, line);
+                continue;
+            };
+            if !valid_id(id) {
+                return Err(Error::Message(format!(
+                    "{}: `{{{{{id}}}}}` is not a section id; use lowercase letters, digits and hyphens",
+                    at()
+                )));
+            }
+            if !placed.insert(id.to_owned()) {
+                return Err(Error::Message(format!(
+                    "{}: section `{id}` is already placed above; place each section file once",
+                    at()
+                )));
+            }
+            let Some((source, file)) = self.files.get(id) else {
+                return Err(Error::Message(format!(
+                    "{}: `{{{{{id}}}}}` names no section file; add `{id}.md` beside the CV, or remove the line",
+                    at()
+                )));
+            };
+            out.section(id, *source, file, sources)?;
+        }
+        for (id, (source, file)) in &self.files {
+            if !placed.contains(id) {
+                out.section(id, *source, file, sources)?;
+            }
+        }
+        Ok((out.text, out.origins))
+    }
+
+    /// Apply `drop`, `tags` and `order` to the parsed CV.
+    fn shape(&self, cv: &mut CvDocument, sources: &Sources) -> Result<Vec<String>> {
+        let mut notes = Vec::new();
+        let ids = cv
+            .sections
+            .iter()
+            .map(|section| format!("`{}`", section.id))
+            .collect::<Vec<_>>()
+            .join(", ");
+        for id in &self.dropped {
+            if !cv.sections.iter().any(|section| &section.id == id) {
+                let source = self.dropped_by.get(id).copied().unwrap_or(0);
+                return Err(Error::Message(format!(
+                    "{}: `drop` names section `{id}`, which this CV does not have; its sections are {}",
+                    display(&sources.paths[source]).display(),
+                    ids
+                )));
+            }
+        }
+        cv.sections
+            .retain(|section| !self.dropped.contains(&section.id));
+        if let Some((source, tags)) = &self.tags {
+            let tags: BTreeSet<String> = tags.iter().cloned().collect();
+            *cv = cv.variant(&tags).ok_or_else(|| {
+                Error::Message(format!(
+                    "{}: `tags` keeps nothing; no section or entry is tagged {}",
+                    display(&sources.paths[*source]).display(),
+                    tags.iter().cloned().collect::<Vec<_>>().join(", ")
+                ))
+            })?;
+        }
+        if let Some((source, order)) = &self.order {
+            let mut sorted = Vec::with_capacity(cv.sections.len());
+            for id in order {
+                let Some(at) = cv.sections.iter().position(|section| &section.id == id) else {
+                    if self.dropped.contains(id) {
+                        continue;
+                    }
+                    return Err(Error::Message(format!(
+                        "{}: `order` names section `{id}`, which this CV does not have; its sections are {}",
+                        display(&sources.paths[*source]).display(),
+                        ids
+                    )));
+                };
+                sorted.push(cv.sections.remove(at));
+            }
+            for section in &cv.sections {
+                notes.push(format!(
+                    "section `{}` is not in the `order` of {}, so it goes after the sections listed there",
+                    section.id,
+                    display(&sources.paths[*source]).display()
+                ));
+            }
+            sorted.append(&mut cv.sections);
+            cv.sections = sorted;
+        }
+        Ok(notes)
+    }
+}
+
+/// Joined text with each line's origin.
+#[derive(Default)]
+struct Lines {
+    text: String,
+    origins: Vec<(usize, usize)>,
+}
+
+impl Lines {
+    fn push(&mut self, text: &str, source: usize, line: usize) {
+        self.text.push_str(text);
+        self.text.push('\n');
+        self.origins.push((source, line));
+    }
+
+    /// A section file, its heading given the file's id, with blank lines
+    /// around it so it never runs into its neighbours.
+    fn section(&mut self, id: &str, source: usize, text: &str, sources: &Sources) -> Result<()> {
+        self.push("", source, 1);
+        let mut heading_seen = false;
+        let mut fence = Fence::default();
+        for (offset, line_text) in text.lines().enumerate() {
+            let line = offset + 1;
+            let at = || sources.label(source, line);
+            if fence.track(line_text) {
+                self.push(line_text, source, line);
+                continue;
+            }
+            match heading_level(line_text) {
+                Some(2) if !heading_seen => {
+                    heading_seen = true;
+                    let heading = line_text.trim_start()[2..].trim();
+                    let heading = cac_io::heading_with_id(heading, id)
+                        .map_err(|message| Error::Message(format!("{}: {message}", at())))?;
+                    self.push(&format!("## {heading}"), source, line);
+                }
+                Some(level @ (1 | 2)) => {
+                    return Err(Error::Message(format!(
+                        "{}: a section file holds one `## ` section{}; move this heading to its own file",
+                        at(),
+                        if level == 1 { " and no `# ` name" } else { "" }
+                    )));
+                }
+                _ if !heading_seen && !line_text.trim().is_empty() => {
+                    return Err(Error::Message(format!(
+                        "{}: a section file starts with its `## ` heading, like `## Experience {{.experience}}`; name files that are not sections with a leading `_`",
+                        at()
+                    )));
+                }
+                _ => self.push(line_text, source, line),
+            }
+        }
+        if !heading_seen {
+            return Err(Error::Message(format!(
+                "{}: a section file starts with its `## ` heading, like `## Experience {{.experience}}`",
+                sources.label(source, 1)
+            )));
+        }
+        self.push("", source, text.lines().count().max(1));
+        Ok(())
+    }
+}
+
+/// Code fences, so lines inside one are never headings or placeholders.
+#[derive(Default)]
+struct Fence {
+    open: Option<String>,
+}
+
+impl Fence {
+    /// Whether `line` is a fence or inside one.
+    fn track(&mut self, line: &str) -> bool {
+        let trimmed = line.trim_start();
+        let marker: String = trimmed
+            .chars()
+            .take_while(|c| *c == '`' || *c == '~')
+            .collect();
+        let is_fence =
+            marker.len() >= 3 && marker.chars().all(|c| c == marker.as_bytes()[0] as char);
+        match &self.open {
+            Some(open) => {
+                if is_fence
+                    && marker.starts_with(open.as_str())
+                    && trimmed[marker.len()..].trim().is_empty()
+                {
+                    self.open = None;
+                }
+                true
+            }
+            None if is_fence => {
+                self.open = Some(marker);
+                true
+            }
+            None => false,
+        }
+    }
+}
+
+fn heading_level(line: &str) -> Option<usize> {
+    if line.starts_with("    ") || line.starts_with('\t') {
+        return None;
+    }
+    let trimmed = line.trim_start();
+    let level = trimmed.chars().take_while(|c| *c == '#').count();
+    let rest = &trimmed[level..];
+    ((1..=6).contains(&level) && (rest.is_empty() || rest.starts_with([' ', '\t'])))
+        .then_some(level)
+}
+
+/// The level of a file's first heading outside front matter and fences.
+fn first_heading_level(text: &str) -> Option<usize> {
+    let (_, body, _) = split_front_matter(text);
+    let mut fence = Fence::default();
+    body.lines()
+        .filter(|line| !fence.track(line))
+        .find_map(heading_level)
+}
+
+/// `{{id}}` alone on a line.
+fn placeholder(line: &str) -> Option<&str> {
+    line.trim()
+        .strip_prefix("{{")?
+        .strip_suffix("}}")
+        .map(str::trim)
+}
+
+/// Front matter's raw text and first line, the body, and the body's first
+/// line (all 1-based).
+fn split_front_matter(text: &str) -> (Option<(String, usize)>, String, usize) {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let mut lines = text.lines();
+    if lines.next().map(str::trim_end) != Some("---") {
+        return (None, text.to_owned(), 1);
+    }
+    let mut raw = Vec::new();
+    for (offset, line) in lines.by_ref().enumerate() {
+        if matches!(line.trim_end(), "---" | "...") {
+            let body: Vec<&str> = lines.collect();
+            let mut body = body.join("\n");
+            body.push('\n');
+            return (Some((raw.join("\n"), 2)), body, offset + 3);
+        }
+        raw.push(line);
+    }
+    (None, text.to_owned(), 1)
+}
+
+/// Every key in raw front matter, folder keys included: a count that
+/// matches the merged CV keys only when there are no folder keys.
+fn count_keys(raw: &str) -> usize {
+    match serde_yaml_ng::from_str::<Value>(raw) {
+        Ok(Value::Mapping(mapping)) => mapping.len(),
+        _ => usize::MAX,
+    }
+}
+
+fn id_list(path: &Path, line: usize, key: &str, value: &Value) -> Result<Vec<String>> {
+    let items: Vec<&Value> = match value {
+        Value::Sequence(items) => items.iter().collect(),
+        Value::String(_) => vec![value],
+        _ => {
+            return Err(located(
+                path,
+                line,
+                &format!("front matter `{key}` must be a list of section ids"),
+            ));
+        }
+    };
+    items
+        .into_iter()
+        .map(|item| {
+            item.as_str()
+                .map(|id| id.trim().to_ascii_lowercase())
+                .filter(|id| valid_id(id))
+                .ok_or_else(|| {
+                    located(
+                        path,
+                        line,
+                        &format!(
+                            "front matter `{key}` takes lowercase ids with hyphens, like [projects, talks]"
+                        ),
+                    )
+                })
+        })
+        .collect()
+}
+
+fn located(path: &Path, line: usize, message: &str) -> Error {
+    Error::SourceParse {
+        path: path.to_path_buf(),
+        error: ParseError::Markdown {
+            line,
+            message: message.to_owned(),
+        },
+    }
+}
+
+/// The `.md` files in `dir` whose names are section ids.
+fn markdown_files(dir: &Path) -> Result<Vec<String>> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        if let Some(stem) = name.strip_suffix(".md")
+            && valid_id(stem)
+            && entry.file_type()?.is_file()
+        {
+            files.push(name.to_owned());
+        }
+    }
+    files.sort();
+    Ok(files)
+}
+
+/// A section id or variant name part: lowercase letters, digits and inner
+/// hyphens.
+pub fn valid_id(id: &str) -> bool {
+    id.chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && !id.ends_with('-')
+        && id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+fn is_variant_folder_name(name: &str) -> bool {
+    valid_id(name) && !RESERVED.contains(&name)
+}
+
+/// Whether `name` could name a variant, like `backend/senior`.
+pub fn looks_like_variant(name: &str) -> bool {
+    !name.is_empty() && name.split('/').all(is_variant_folder_name)
+}
+
+fn unknown_variant(name: &str, known: &[Variant]) -> String {
+    if known.is_empty() {
+        format!(
+            "there is no variant `{name}`: this CV has no variants yet; a variant is a folder beside the CV, like `{name}/`"
+        )
+    } else {
+        format!(
+            "there is no variant `{name}`; this CV has {}",
+            known
+                .iter()
+                .map(|variant| format!("`{}`", variant.name))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    }
+}
+
+/// A folder given on the command line as a variant of `folder`: its name,
+/// or `None` for the CV folder itself.
+pub fn variant_of(folder: &CvFolder, path: &Path) -> Result<Option<String>> {
+    let base = std::path::absolute(&folder.dir)?;
+    let target = std::path::absolute(path)?;
+    let normalize = |path: &Path| -> PathBuf {
+        let mut out = PathBuf::new();
+        for component in path.components() {
+            match component {
+                std::path::Component::CurDir => {}
+                std::path::Component::ParentDir => {
+                    out.pop();
+                }
+                other => out.push(other),
+            }
+        }
+        out
+    };
+    let (base, target) = (normalize(&base), normalize(&target));
+    let Ok(relative) = target.strip_prefix(&base) else {
+        return Err(Error::Message(format!(
+            "`{}` is a folder outside the CV folder `{}`; a variant is a folder beside the CV",
+            display(path).display(),
+            display(&folder.dir).display()
+        )));
+    };
+    let parts: Vec<String> = relative
+        .components()
+        .map(|component| component.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    if parts.is_empty() {
+        return Ok(None);
+    }
+    let name = parts.join("/");
+    if !looks_like_variant(&name) {
+        return Err(Error::Message(format!(
+            "`{}` is not a variant: variant folders are named with lowercase letters, digits and hyphens, and `dist` and `assets` are reserved",
+            display(path).display()
+        )));
+    }
+    Ok(Some(name))
+}
+
+/// A CV read for a command: the document, the name its artifacts start
+/// with, and the variant it is, if any.
+pub struct Loaded {
+    pub cv: CvDocument,
+    pub stem: String,
+    pub variant: Option<String>,
+    /// Notes on how the CV folder was joined, for `cac check`.
+    pub notes: Vec<String>,
+}
+
+/// What a command's CV argument names: nothing (the project's CV), `-`, a
+/// CV file, or a variant folder (`backend`, `backend/senior`).
+pub fn load_input(
+    project: &Project,
+    input: Option<&Path>,
+    format: Option<CvFormat>,
+) -> Result<Loaded> {
+    let main = project.cv_path();
+    match input {
+        Some(path) if is_stdio(path) => Ok(Loaded {
+            cv: read_cv(path, format)?,
+            stem: input_stem(path).to_owned(),
+            variant: None,
+            notes: Vec::new(),
+        }),
+        Some(path) if path.is_dir() || names_missing_variant(path) => {
+            if !is_markdown(&main, format) {
+                return Err(Error::Message(format!(
+                    "variants need a Markdown CV, and `{}` is not one",
+                    display(&main).display()
+                )));
+            }
+            let folder = CvFolder::new(&main);
+            let variant = if path.is_dir() {
+                variant_of(&folder, path)?
+            } else {
+                Some(path.to_string_lossy().replace('\\', "/"))
+            };
+            load_folder(&folder, variant)
+        }
+        Some(path) => load_file(path, format),
+        None => load_file(&main, format),
+    }
+}
+
+/// The root CV of `main`'s folder and every variant, for `build --all`.
+pub fn load_all(main: &Path, format: Option<CvFormat>) -> Result<Vec<Loaded>> {
+    if !is_markdown(main, format) {
+        return Err(Error::Message(format!(
+            "`--all` builds a CV folder's variants, which need a Markdown CV; `{}` is not one",
+            display(main).display()
+        )));
+    }
+    let folder = CvFolder::new(main);
+    let mut loaded = vec![load_folder(&folder, None)?];
+    for variant in folder.variants()? {
+        loaded.push(load_folder(&folder, Some(variant.name))?);
+    }
+    Ok(loaded)
+}
+
+fn load_file(path: &Path, format: Option<CvFormat>) -> Result<Loaded> {
+    if !is_markdown(path, format) {
+        return Ok(Loaded {
+            cv: read_cv(path, format)?,
+            stem: input_stem(path).to_owned(),
+            variant: None,
+            notes: Vec::new(),
+        });
+    }
+    load_folder(&CvFolder::new(path), None)
+}
+
+fn load_folder(folder: &CvFolder, variant: Option<String>) -> Result<Loaded> {
+    let (cv, notes) = folder.load_with_notes(variant.as_deref())?;
+    Ok(Loaded {
+        cv,
+        stem: input_stem(&folder.main).to_owned(),
+        variant,
+        notes,
+    })
+}
+
+fn is_markdown(path: &Path, format: Option<CvFormat>) -> bool {
+    match format {
+        Some(format) => matches!(format, CvFormat::Markdown),
+        None => path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| {
+                matches!(extension.to_ascii_lowercase().as_str(), "md" | "markdown")
+            }),
+    }
+}
+
+/// A path that does not exist and reads like a variant name, so the error
+/// can list the variants rather than say a file is missing.
+fn names_missing_variant(path: &Path) -> bool {
+    !path.exists()
+        && path.extension().is_none()
+        && looks_like_variant(&path.to_string_lossy().replace('\\', "/"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn placeholders_are_a_whole_line() {
+        assert_eq!(placeholder("{{experience}}"), Some("experience"));
+        assert_eq!(placeholder("  {{ skills }} "), Some("skills"));
+        assert_eq!(placeholder("see {{x}}"), None);
+    }
+
+    #[test]
+    fn front_matter_splits_with_lines() {
+        let (front, body, line) = split_front_matter("---\nname: A\n---\n# A\n");
+        assert_eq!(front, Some(("name: A".to_owned(), 2)));
+        assert_eq!(body, "# A\n");
+        assert_eq!(line, 4);
+    }
+
+    #[test]
+    fn fences_hide_headings() {
+        assert_eq!(first_heading_level("```\n# no\n```\n## Yes\n"), Some(2));
+    }
+}

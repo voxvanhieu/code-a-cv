@@ -8,17 +8,15 @@ use clap::Args as ClapArgs;
 
 use crate::cli::CvFormat;
 use crate::error::{Error, Result};
-use crate::source::read_cv;
 
 pub const ABOUT: &str = "Check CV content";
-pub const AFTER_HELP: &str =
-    "Examples:\n  cac check\n  cac check cv.json --strict\n  cat cv.md | cac check -";
+pub const AFTER_HELP: &str = "Examples:\n  cac check\n  cac check backend\n  cac check cv.json --strict\n  cat cv.md | cac check -";
 
 #[derive(ClapArgs)]
 pub struct Args {
     #[arg(
-        value_name = "FILE",
-        help = "Read a CV source file; defaults to the project's CV; use - for stdin"
+        value_name = "CV",
+        help = "Check a variant folder (like backend) or a CV file; defaults to the project's CV; use - for stdin"
     )]
     input: Option<PathBuf>,
     #[arg(
@@ -43,11 +41,8 @@ pub struct Args {
 pub fn run(args: Args) -> Result<()> {
     let project =
         crate::project::Project::discover(&crate::project::start_for(args.input.as_deref()))?;
-    let input = match args.input {
-        Some(input) => input,
-        None => project.cv_path(),
-    };
-    let cv = read_cv(&input, args.input_format)?;
+    let loaded = crate::folder::load_input(&project, args.input.as_deref(), args.input_format)?;
+    let cv = loaded.cv;
     if args.explain {
         println!("{}", serde_json::to_string_pretty(&cv)?);
     }
@@ -58,6 +53,12 @@ pub fn run(args: Args) -> Result<()> {
     }
     diagnostics.extend(cac_check::packs::check_packs(&cv, &packs));
     diagnostics.extend(component_diagnostics(&cv, &project)?);
+    diagnostics.extend(loaded.notes.into_iter().map(|note| cac_check::Diagnostic {
+        severity: Severity::Warning,
+        code: "folder",
+        path: "sections".to_owned(),
+        message: note,
+    }));
     // Diagnostics go to stderr like a compiler's, so stdout carries only
     // the explained fields and the final PASS or FAIL line.
     for diagnostic in &diagnostics {

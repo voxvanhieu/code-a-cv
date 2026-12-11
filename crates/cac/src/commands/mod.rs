@@ -5,3 +5,4 @@ pub mod fmt;
 pub mod init;
 pub mod schema;
 pub mod theme;
+pub mod variants;

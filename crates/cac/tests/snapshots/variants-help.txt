@@ -1,0 +1,12 @@
+List the CV's variants
+
+Usage: cac variants
+
+Options:
+  -h, --help  Print help
+
+A variant is a folder beside the CV that changes some of its files.
+Build one with `cac build <variant>`, or all of them with `cac build --all`.
+
+Examples:
+  cac variants

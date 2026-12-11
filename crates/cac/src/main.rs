@@ -1,6 +1,7 @@
 mod cli;
 mod commands;
 mod error;
+mod folder;
 mod project;
 mod source;
 

@@ -119,6 +119,41 @@ pub fn valid_name(name: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
+/// The id a `## ` heading gives its section: its `#id`, or the slug of
+/// its title.
+pub fn heading_section_id(text: &str) -> Option<String> {
+    let (title, attributes) = split_heading_attributes(text, 0).ok()?;
+    attributes
+        .and_then(|attributes| attributes.id)
+        .or_else(|| heading(&title, 0).ok().map(|title| slugify(&title)))
+}
+
+/// A section heading's text with its id set to `id`, for a section file
+/// whose file name is its id: `Work {.experience}` becomes
+/// `Work {.experience #work}`. An `#id` already there must match.
+pub fn heading_with_id(text: &str, id: &str) -> Result<String, String> {
+    let (title, attributes) = split_heading_attributes(text, 0).map_err(|error| match error {
+        ParseError::Markdown { message, .. } => message,
+        other => other.to_string(),
+    })?;
+    let mut attributes = attributes.unwrap_or_default();
+    match &attributes.id {
+        Some(existing) if existing != id => {
+            return Err(format!(
+                "the heading names its section `#{existing}`, but the file name makes it `{id}`; drop the `#{existing}` or rename the file"
+            ));
+        }
+        _ => attributes.id = Some(id.to_owned()),
+    }
+    let mut parts: Vec<String> = attributes
+        .classes
+        .iter()
+        .map(|class| format!(".{class}"))
+        .collect();
+    parts.push(format!("#{id}"));
+    Ok(format!("{} {{{}}}", title.trim_end(), parts.join(" ")))
+}
+
 /// Pandoc-style attributes at the end of a heading: `{.component #id}`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct HeadingAttributes {

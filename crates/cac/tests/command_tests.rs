@@ -56,6 +56,10 @@ fn help_screens_match_snapshots() {
         (&["schema"][..], include_str!("snapshots/schema-help.txt")),
         (&["theme"][..], include_str!("snapshots/theme-help.txt")),
         (
+            &["variants"][..],
+            include_str!("snapshots/variants-help.txt"),
+        ),
+        (
             &["theme", "init"][..],
             include_str!("snapshots/theme-init-help.txt"),
         ),
