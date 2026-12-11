@@ -144,16 +144,24 @@ fn find_root(start: &Path) -> Result<Option<PathBuf>> {
     Ok(None)
 }
 
-/// `./a/..` reads badly in messages; drop leading `./` where it helps.
+/// `./a/..` reads badly in messages: drop `./`, and let `..` cancel the
+/// folder before it, as `find_root` walked up from `start` by name.
 fn tidy(path: &Path) -> PathBuf {
-    let tidy: PathBuf = path
-        .components()
-        .filter(|component| !matches!(component, std::path::Component::CurDir))
-        .collect();
-    if tidy.as_os_str().is_empty() {
+    use std::path::Component;
+    let mut parts: Vec<Component> = Vec::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir if matches!(parts.last(), Some(Component::Normal(_))) => {
+                parts.pop();
+            }
+            other => parts.push(other),
+        }
+    }
+    if parts.is_empty() {
         PathBuf::from(".")
     } else {
-        tidy
+        parts.iter().collect()
     }
 }
 
@@ -182,5 +190,25 @@ fn reject_legacy_settings(start: &Path) -> Result<()> {
         Err(Error::LegacySettings(tidy(&legacy)))
     } else {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tidy_drops_dots_and_folders_that_dot_dot_cancels() {
+        let cases = [
+            ("./vi/..", "."),
+            ("vi/backend/../..", "."),
+            ("vi/backend/..", "vi"),
+            ("./..", ".."),
+            ("../..", "../.."),
+            (".", "."),
+        ];
+        for (path, expected) in cases {
+            assert_eq!(tidy(Path::new(path)), PathBuf::from(expected), "{path}");
+        }
     }
 }
