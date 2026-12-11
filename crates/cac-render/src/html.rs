@@ -2,6 +2,7 @@ use std::fmt::Write;
 
 use cac_core::{CvDocument, DatePoint, EntryKind, Inline, Period, RichText};
 
+use crate::pdf::RenderOptions;
 use crate::style::ResolvedStyle;
 use crate::view::dates::format_event_locale;
 
@@ -19,11 +20,92 @@ pub fn render_html_for_sheet(cv: &CvDocument, style: &ResolvedStyle) -> String {
     })
 }
 
+/// Render the HTML document for a project: like [`render_html_for_sheet`],
+/// and the profile photo, read through the same project jail the PDF
+/// renderer uses, is embedded in the page as a data URI so the single
+/// HTML file stays self-contained wherever it is written.
+pub fn render_html_with_options(
+    cv: &CvDocument,
+    style: &ResolvedStyle,
+    options: &RenderOptions,
+) -> String {
+    let photo = photo_data_uri(cv, options);
+    let locale = style.locale.clone();
+    render_document(cv, style, photo.as_deref(), move |period, date| {
+        format_event_locale(&locale, period, date)
+    })
+}
+
 /// Render with an explicit date formatter; the generic form the shared
 /// formatter plugs into.
 pub fn render_html_with(
     cv: &CvDocument,
     style: &ResolvedStyle,
+    format_dates: impl Fn(Option<&Period>, Option<&DatePoint>) -> Option<String>,
+) -> String {
+    render_document(cv, style, None, format_dates)
+}
+
+/// The profile photo as a `data:` URI, when the project has one in a raster
+/// format a browser shows: PNG, JPEG, GIF, or WebP, told apart by their
+/// leading bytes rather than the file name. Anything else (an SVG, which
+/// can carry script, or an unknown file) is left out with a note.
+fn photo_data_uri(cv: &CvDocument, options: &RenderOptions) -> Option<String> {
+    let photo = cv.profile.photo.as_deref()?;
+    let root = crate::pdf::project_root(options)?;
+    let assets = crate::pdf::collect_assets(Some(photo), Some(&root)).ok()?;
+    let data = assets.get(photo)?;
+    let Some(mime) = raster_mime(data) else {
+        eprintln!(
+            "NOTE photo `{photo}` is not a PNG, JPEG, GIF, or WebP image; the HTML renders without it"
+        );
+        return None;
+    };
+    Some(format!("data:{mime};base64,{}", base64(data)))
+}
+
+/// The media type of a raster image from its signature.
+fn raster_mime(data: &[u8]) -> Option<&'static str> {
+    if data.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if data.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some("image/jpeg")
+    } else if data.starts_with(b"GIF87a") || data.starts_with(b"GIF89a") {
+        Some("image/gif")
+    } else if data.len() >= 12 && data.starts_with(b"RIFF") && &data[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else {
+        None
+    }
+}
+
+/// Standard base64 with padding, for the photo's data URI.
+fn base64(data: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut encoded = String::with_capacity(data.len().div_ceil(3) * 4);
+    for chunk in data.chunks(3) {
+        let bytes = [
+            chunk[0],
+            chunk.get(1).copied().unwrap_or(0),
+            chunk.get(2).copied().unwrap_or(0),
+        ];
+        let group = u32::from(bytes[0]) << 16 | u32::from(bytes[1]) << 8 | u32::from(bytes[2]);
+        for index in 0..4 {
+            if index <= chunk.len() {
+                let sextet = (group >> (18 - 6 * index)) & 0x3F;
+                encoded.push(char::from(ALPHABET[sextet as usize]));
+            } else {
+                encoded.push('=');
+            }
+        }
+    }
+    encoded
+}
+
+fn render_document(
+    cv: &CvDocument,
+    style: &ResolvedStyle,
+    photo: Option<&str>,
     format_dates: impl Fn(Option<&Period>, Option<&DatePoint>) -> Option<String>,
 ) -> String {
     // The document language follows the sheet's locale (primary subtag).
@@ -37,8 +119,18 @@ pub fn render_html_with(
     )));
     output.push_str("</title><style>");
     output.push_str(&css_variables(style));
-    output.push_str("body{font-family:var(--font-body);color:var(--color-text);font-size:var(--text-size);line-height:var(--text-leading);background:#fff}p{margin:0 0 var(--text-paragraph-gap) 0;text-align:var(--text-align)}header{text-align:var(--header-align)}header .headline{text-align:var(--header-align)}h1{margin-bottom:var(--heading-name-space-after);font-size:var(--heading-name-size,var(--text-size));font-weight:var(--heading-name-weight);color:var(--heading-name-color)}h2{font-size:var(--heading-section-size,var(--text-size));font-weight:var(--heading-section-weight);color:var(--heading-section-color);text-transform:var(--heading-section-transform);border-bottom:var(--heading-section-rule-width) var(--heading-section-rule-style) var(--color-rule);margin-top:var(--spacing-section);margin-bottom:var(--spacing-heading-gap);padding-bottom:.15rem}h3,.entry-title{font-size:var(--heading-entry-size,var(--text-size));font-weight:var(--heading-entry-weight);color:var(--heading-entry-color)}h1,h2,h3{font-family:var(--font-heading)}.contact{display:flex;gap:.75rem;justify-content:var(--header-align);flex-wrap:wrap}a{color:inherit;text-decoration:var(--link-underline)}article.entry{margin:0 0 var(--spacing-entry) 0}.entry-head{display:flex;justify-content:space-between;gap:1rem}.period{white-space:nowrap}.field-label{color:var(--color-muted);margin-right:.35rem}ul{margin:.35rem 0;padding-left:1.3rem}::marker{color:var(--color-accent)}@media print{body{margin:0;max-width:none}}");
-    output.push_str("</style></head><body itemscope itemtype=\"https://schema.org/Person\"><header><h1 itemprop=\"name\">");
+    output.push_str("body{font-family:var(--font-body);color:var(--color-text);font-size:var(--text-size);line-height:var(--text-leading);background:#fff}p{margin:0 0 var(--text-paragraph-gap) 0;text-align:var(--text-align)}header{text-align:var(--header-align)}header .headline{text-align:var(--header-align)}header .photo{display:inline-block;width:28mm;height:28mm;object-fit:cover;border-radius:50%;margin-bottom:.5rem}h1{margin-bottom:var(--heading-name-space-after);font-size:var(--heading-name-size,var(--text-size));font-weight:var(--heading-name-weight);color:var(--heading-name-color)}h2{font-size:var(--heading-section-size,var(--text-size));font-weight:var(--heading-section-weight);color:var(--heading-section-color);text-transform:var(--heading-section-transform);border-bottom:var(--heading-section-rule-width) var(--heading-section-rule-style) var(--color-rule);margin-top:var(--spacing-section);margin-bottom:var(--spacing-heading-gap);padding-bottom:.15rem}h3,.entry-title{font-size:var(--heading-entry-size,var(--text-size));font-weight:var(--heading-entry-weight);color:var(--heading-entry-color)}h1,h2,h3{font-family:var(--font-heading)}.contact{display:flex;gap:.75rem;justify-content:var(--header-align);flex-wrap:wrap}a{color:inherit;text-decoration:var(--link-underline)}article.entry{margin:0 0 var(--spacing-entry) 0}.entry-head{display:flex;justify-content:space-between;gap:1rem}.period{white-space:nowrap}.field-label{color:var(--color-muted);margin-right:.35rem}ul{margin:.35rem 0;padding-left:1.3rem}::marker{color:var(--color-accent)}@media print{body{margin:0;max-width:none}}");
+    output
+        .push_str("</style></head><body itemscope itemtype=\"https://schema.org/Person\"><header>");
+    if let Some(photo) = photo {
+        // The URI is built here from base64 alone; the name is escaped.
+        let _ = write!(
+            output,
+            "<img class=\"photo\" itemprop=\"image\" src=\"{photo}\" alt=\"{}\">",
+            html_escape::encode_double_quoted_attribute(&cv.profile.name)
+        );
+    }
+    output.push_str("<h1 itemprop=\"name\">");
     output.push_str(&html_escape::encode_text(&cv.profile.name));
     output.push_str("</h1>");
     if let Some(headline) = cv

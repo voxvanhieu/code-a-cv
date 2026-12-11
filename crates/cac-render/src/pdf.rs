@@ -480,7 +480,7 @@ fn renderer_style_json(style: &crate::style::schema::StyleOverrides) -> serde_js
 }
 
 /// The jail root for project files: the `.cac` directory's parent.
-fn project_root(options: &RenderOptions) -> Option<PathBuf> {
+pub(crate) fn project_root(options: &RenderOptions) -> Option<PathBuf> {
     options
         .project_dir
         .as_deref()
@@ -594,7 +594,7 @@ fn jailed_read(root: &Path, relative: &Path) -> Result<Vec<u8>, FileError> {
 /// Collect the project assets the render may read: only the document's
 /// photo. Everything else stays unreachable from theme code, so a theme
 /// cannot embed `.env`, `.git/config`, or settings contents in its output.
-fn collect_assets(
+pub(crate) fn collect_assets(
     photo: Option<&str>,
     root: Option<&Path>,
 ) -> Result<std::collections::BTreeMap<String, Bytes>, RenderError> {
