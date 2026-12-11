@@ -356,4 +356,48 @@ mod tests {
             .to_string();
         assert!(error.contains("theme.toml:3:1"), "{error}");
     }
+
+    #[test]
+    fn component_names_are_lowercase_words_joined_by_hyphens() {
+        for name in ["metrics", "key-numbers", "top3"] {
+            assert!(valid_component_name(name), "{name}");
+        }
+        for name in [
+            "",
+            "Metrics",
+            "-metrics",
+            "metrics-",
+            "key_numbers",
+            "kỹ-năng",
+        ] {
+            assert!(!valid_component_name(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn render_files_stay_inside_the_theme() {
+        assert!(safe_relative_typ("components/metrics.typ"));
+        assert!(safe_relative_typ("metrics.typ"));
+        for path in [
+            "../metrics.typ",
+            "components/../../x.typ",
+            "/etc/metrics.typ",
+            "./metrics.typ",
+            "components//metrics.typ",
+            "components\\metrics.typ",
+            "C:metrics.typ",
+            "metrics.typst",
+            "metrics.typ\n",
+        ] {
+            assert!(!safe_relative_typ(path), "{path}");
+        }
+    }
+
+    #[test]
+    fn a_manifest_mistake_names_its_line_and_column() {
+        let error = parse_theme_manifest("[theme]\nname = \"x\"\nfields = 3\n", "theme.toml")
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("theme.toml:3:1"), "{error}");
+    }
 }
