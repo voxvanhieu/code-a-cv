@@ -147,6 +147,18 @@ impl CvFolder {
                     // Another whole CV beside this one, not a section.
                     continue;
                 }
+                // A deeper variant's file brings a dropped section back; a
+                // file beside the `drop` that names it is a contradiction.
+                if let Some(&dropper) = assembly.dropped_by.get(&id)
+                    && assembly.dropped.contains(&id)
+                    && sources.depths[dropper] == depth
+                {
+                    return Err(Error::Message(format!(
+                        "{}: `drop` names section `{id}`, and `{}` sits in the same folder; keep one of them",
+                        display(&sources.paths[dropper]).display(),
+                        display(&path).display()
+                    )));
+                }
                 assembly.dropped.remove(&id);
                 assembly.files.insert(id, (sources.add(&path, depth), text));
             }

@@ -419,3 +419,18 @@ fn order_skips_sections_that_tags_leave_out() {
     let cv = explain(project.path(), &["backend"]);
     assert_eq!(section_ids(&cv), ["education", "experience"]);
 }
+
+#[test]
+fn a_drop_beside_the_file_it_drops_is_an_error() {
+    let project = project(&[
+        ("cv.md", MAIN),
+        ("experience.md", EXPERIENCE),
+        ("backend/cv.md", "---\ndrop: [skills]\n---\n"),
+        ("backend/skills.md", SKILLS),
+    ]);
+    let message = error(project.path(), &["check", "backend"]);
+    assert!(
+        message.contains("backend/cv.md: `drop` names section `skills`, and `backend/skills.md` sits in the same folder; keep one of them"),
+        "{message}"
+    );
+}
