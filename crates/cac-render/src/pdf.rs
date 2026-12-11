@@ -253,6 +253,14 @@ pub(crate) fn render_pdf_document(
     ))
 }
 
+/// The text the rendered PDF prints, one text run per line, for tests
+/// that compare what the PDF shows with what the HTML shows.
+#[doc(hidden)]
+pub fn test_pdf_text(cv: &CvDocument, options: &RenderOptions) -> Result<String, RenderError> {
+    let (_, document) = render_pdf_document(cv, options)?;
+    Ok(crate::diagnostics::page_text(document.pages()))
+}
+
 pub fn render_pdf_and_preview_with_options(
     cv: &CvDocument,
     options: &RenderOptions,
@@ -480,7 +488,7 @@ fn renderer_style_json(style: &crate::style::schema::StyleOverrides) -> serde_js
 }
 
 /// The jail root for project files: the `.cac` directory's parent.
-fn project_root(options: &RenderOptions) -> Option<PathBuf> {
+pub(crate) fn project_root(options: &RenderOptions) -> Option<PathBuf> {
     options
         .project_dir
         .as_deref()
@@ -594,7 +602,7 @@ fn jailed_read(root: &Path, relative: &Path) -> Result<Vec<u8>, FileError> {
 /// Collect the project assets the render may read: only the document's
 /// photo. Everything else stays unreachable from theme code, so a theme
 /// cannot embed `.env`, `.git/config`, or settings contents in its output.
-fn collect_assets(
+pub(crate) fn collect_assets(
     photo: Option<&str>,
     root: Option<&Path>,
 ) -> Result<std::collections::BTreeMap<String, Bytes>, RenderError> {

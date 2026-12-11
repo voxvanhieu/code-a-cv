@@ -179,7 +179,7 @@ pub fn run(args: Args) -> Result<()> {
                     let path = output.join(format!("{stem}.html"));
                     fs::write(
                         &path,
-                        cac_render::render_html_for_sheet(&cv, resolved_style),
+                        cac_render::render_html_with_options(&cv, resolved_style, render_options),
                     )?;
                     path
                 }
@@ -232,7 +232,9 @@ fn write_stdout(
             );
             rendered.bytes
         }
-        OutputFormat::Html => cac_render::render_html_for_sheet(cv, resolved_style).into_bytes(),
+        OutputFormat::Html => {
+            cac_render::render_html_with_options(cv, resolved_style, render_options).into_bytes()
+        }
     };
     let mut stdout = std::io::stdout().lock();
     stdout.write_all(&bytes)?;

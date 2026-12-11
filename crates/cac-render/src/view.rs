@@ -218,6 +218,16 @@ fn metadata_view(kind: &EntryKind) -> Vec<MetadataView> {
             }],
         });
     }
+    if let EntryKind::Education(value) = kind
+        && let Some(score) = value.score.as_ref().filter(|score| !score.is_empty())
+    {
+        metadata.push(MetadataView {
+            role: "score",
+            body: vec![InlineView::Text {
+                text: score.clone(),
+            }],
+        });
+    }
     if let EntryKind::Language(value) = kind
         && let Some(proficiency) = &value.proficiency
     {

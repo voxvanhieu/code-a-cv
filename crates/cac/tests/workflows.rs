@@ -335,3 +335,37 @@ fn a_cv_outside_the_project_is_checked_without_it() {
     let cv = explain(&project, &["../elsewhere/cv.md"]);
     assert_eq!(cv["profile"]["name"], "Ada Lovelace");
 }
+
+#[test]
+fn the_page_carries_the_photo_and_headline_the_pdf_has() {
+    let project = new_project();
+    let root = project.path();
+    // A 1x1 PNG; the page embeds it, so dist/ needs no copy of it.
+    let png: [u8; 69] = [
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90,
+        0x77, 0x53, 0xDE, 0x00, 0x00, 0x00, 0x0C, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8,
+        0xFF, 0xFF, 0x3F, 0x00, 0x05, 0xFE, 0x02, 0xFE, 0x0D, 0xEF, 0x46, 0xB8, 0x00, 0x00, 0x00,
+        0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+    fs::create_dir_all(root.join("img")).unwrap();
+    fs::write(root.join("img").join("ada.png"), png).unwrap();
+    let cv = read(root, "cv.md").replacen(
+        "Email:",
+        "Headline: Toolsmith\nPhoto: img/ada.png\nEmail:",
+        1,
+    );
+    write(root, "cv.md", &cv);
+    run(root, &["build", "--format", "pdf,html"]);
+    let page = read(root, "dist/cv.html");
+    assert!(
+        page.contains("<p class=\"headline\" itemprop=\"jobTitle\">Toolsmith</p>"),
+        "{page}"
+    );
+    assert!(
+        page.contains("src=\"data:image/png;base64,iVBORw0KGgo"),
+        "{page}"
+    );
+    let stdout = run(root, &["build", "--format", "html", "-o", "-"]);
+    assert!(stdout.contains("data:image/png;base64,"), "--stdout too");
+}
