@@ -312,7 +312,7 @@ pub fn settings_schema() -> serde_json::Value {
             "root": {
                 "type": "string",
                 "pattern": "^(?!\\.{1,2}$)[^/\\\\]+$",
-                "description": "CV source filename in the same directory as settings.json."
+                "description": "CV source filename in the project folder (the one holding .cac/)."
             },
             "naming": {
                 "type": "string",

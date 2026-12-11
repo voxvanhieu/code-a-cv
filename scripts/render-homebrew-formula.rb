@@ -23,11 +23,11 @@ formula = <<~RUBY
     end
 
     test do
-      system bin/"cac", "init"
+      system bin/"cac", "new"
       assert_path_exists testpath/"cv.md"
 
       system bin/"cac", "build", "cv.md", "--format", "html"
-      assert_path_exists testpath/"offering/cv.html"
+      assert_path_exists testpath/"dist/cv.html"
     end
   end
 RUBY

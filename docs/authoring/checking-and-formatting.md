@@ -37,7 +37,7 @@ cac fmt cv.toml
 cat cv.json | cac fmt - --input-format json
 ```
 
-With no filename, `cac fmt` uses `settings.json`'s `root`, falling back to `cv.md`.
+With no filename, `cac fmt` uses the `root` in `.cac/settings.json`, falling back to `cv.md`.
 The filename extension selects the format; `--input-format` overrides it. Standard
 input defaults to Markdown. JSON Resume can use `--input-format jsonresume`.
 

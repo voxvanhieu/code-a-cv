@@ -22,6 +22,10 @@ pub(crate) use write::difference;
 pub use write::{MarkdownStyle, to_markdown, to_markdown_checked, to_markdown_with_style};
 
 pub const STARTER_MARKDOWN: &str = include_str!("../starter.md");
+/// The short CV `cac new` writes: one example of each common section, so
+/// a new user sees the shape at a glance. The full [`STARTER_MARKDOWN`]
+/// shows every section kind and is what theme projects render.
+pub const COMPACT_STARTER_MARKDOWN: &str = include_str!("../starter-compact.md");
 
 fn markdown_error<T>(line: usize, message: &str) -> Result<T, ParseError> {
     Err(ParseError::Markdown {

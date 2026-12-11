@@ -61,9 +61,8 @@ cargo install --path crates/cac --locked
 Create a CV:
 
 ```sh
-mkdir my-cv
+cac new my-cv
 cd my-cv
-cac init
 ```
 
 Edit the generated `cv.md`, then build your PDF:
@@ -72,7 +71,7 @@ Edit the generated `cv.md`, then build your PDF:
 cac build
 ```
 
-Open `offering/cv.pdf`. This is your carefully prepared offering to the hiring gods.
+Open `dist/cv.pdf`. `cac build` works from any folder inside the project.
 Continue with the **[usage guide](docs/authoring/README.md)**
 for authoring, settings, and output options.
 
@@ -80,8 +79,8 @@ for authoring, settings, and output options.
 
 | Task                       | Command                       | Guide                                                                                    |
 | -------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------- |
-| Start or import a CV       | `cac init`                    | [Getting started](docs/authoring/getting-started.md)                                     |
-| Check content              | `cac check cv.md`             | [Content checks](docs/authoring/checking-and-formatting.md#check-content)                |
+| Start or import a CV       | `cac new my-cv`               | [Getting started](docs/authoring/getting-started.md)                                     |
+| Check content              | `cac check`                   | [Content checks](docs/authoring/checking-and-formatting.md#check-content)                |
 | Format the source in place | `cac fmt`                     | [Formatting](docs/authoring/checking-and-formatting.md#format-source-files) |
 | Render PDF or HTML         | `cac build`                   | [Building and settings](docs/authoring/building.md)                                      |
 | Convert source formats     | `cac convert cv.md --to json` | [Conversion](docs/authoring/conversion.md)                                               |

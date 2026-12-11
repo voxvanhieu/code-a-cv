@@ -51,7 +51,7 @@ fn artifacts(root: &Path) -> Vec<Vec<u8>> {
         ".cac/themes/portfolio/theme.json",
         ".cac/themes/portfolio/README.md",
         ".cac/themes/portfolio/preview.jpg",
-        "offering/portfolio.pdf",
+        "dist/portfolio.pdf",
         "portfolio.zip",
     ]
     .iter()
@@ -91,7 +91,7 @@ fn invalid_arguments_fail_before_any_prompt_or_files() {
 fn initialization_never_overwrites_existing_targets() {
     for target in [
         "cv.md",
-        "settings.json",
+        ".cac/settings.json",
         ".cac/settings.schema.json",
         ".cac/themes/portfolio",
     ] {
@@ -140,10 +140,10 @@ fn test_and_pack_require_consistent_project_settings() {
         r#"{"theme":"../bad","themeProject":"../bad"}"#,
     ] {
         let root = tempdir().unwrap();
-        fs::write(root.path().join("settings.json"), settings).unwrap();
+        fs::write(settings_file(root.path()), settings).unwrap();
         for command in ["test", "pack"] {
             cac(root.path(), &["theme", command]).assert().failure();
-            assert!(!root.path().join("offering").exists());
+            assert!(!root.path().join("dist").exists());
         }
     }
 }
@@ -160,7 +160,7 @@ fn invalid_metadata_and_missing_entrypoint_fail_without_output() {
         let root = project();
         edit_manifest(root.path(), |manifest| manifest[key] = value);
         cac(root.path(), &["theme", "test"]).assert().failure();
-        assert!(!root.path().join("offering").exists());
+        assert!(!root.path().join("dist").exists());
     }
     let root = project();
     fs::remove_file(root.path().join(".cac/themes/portfolio/theme.typ")).unwrap();
@@ -189,7 +189,7 @@ fn failed_render_preserves_every_previous_artifact() {
 #[test]
 fn archive_contains_exact_manifest_bytes_hashes_and_normalized_entries() {
     let root = project();
-    let settings_path = root.path().join("settings.json");
+    let settings_path = settings_file(root.path());
     let mut settings: serde_json::Value =
         serde_json::from_slice(&fs::read(&settings_path).unwrap()).unwrap();
     settings["page"] = serde_json::json!({"paper": "us-letter"});
@@ -261,7 +261,7 @@ fn failed_archive_replacement_cleans_up_temporary_files() {
     fs::create_dir(root.path().join("portfolio.zip")).unwrap();
     let before = fs::read_dir(root.path()).unwrap().count();
     cac(root.path(), &["theme", "pack"]).assert().failure();
-    // The validation phase creates only offering/ at the project root.
+    // The validation phase creates only dist/ at the project root.
     assert_eq!(fs::read_dir(root.path()).unwrap().count(), before + 1);
     assert!(root.path().join("portfolio.zip").is_dir());
 }
@@ -359,7 +359,7 @@ fn invalid_generated_destination_preserves_other_successful_artifacts() {
     let root = project();
     cac(root.path(), &["theme", "pack"]).assert().success();
     let before = artifacts(root.path());
-    let pdf = root.path().join("offering/portfolio.pdf");
+    let pdf = root.path().join("dist/portfolio.pdf");
     fs::remove_file(&pdf).unwrap();
     fs::create_dir(&pdf).unwrap();
     fs::write(
@@ -438,14 +438,10 @@ fn shared_test_keeps_fixture_pdfs_out_of_the_package_inventory() {
         .success();
     assert!(
         root.path()
-            .join("offering/portfolio-shared-complete.pdf")
+            .join("dist/portfolio-shared-complete.pdf")
             .is_file()
     );
-    assert!(
-        root.path()
-            .join("offering/portfolio-shared-long.pdf")
-            .is_file()
-    );
+    assert!(root.path().join("dist/portfolio-shared-long.pdf").is_file());
     let manifest: serde_json::Value = serde_json::from_slice(
         &fs::read(root.path().join(".cac/themes/portfolio/theme.json")).unwrap(),
     )
@@ -495,4 +491,11 @@ fn theme_projects_package_without_version_metadata() {
         0
     );
     cac(root.path(), &["theme", "pack"]).assert().success();
+}
+
+/// The project settings file under `root`, with `.cac/` created so a test
+/// can write it directly.
+fn settings_file(root: &std::path::Path) -> std::path::PathBuf {
+    fs::create_dir_all(root.join(".cac")).unwrap();
+    root.join(".cac/settings.json")
 }

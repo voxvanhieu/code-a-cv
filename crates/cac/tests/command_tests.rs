@@ -8,7 +8,8 @@ use tempfile::tempdir;
 
 const CLEAN_MARKDOWN: &str =
     "# Ada Lovelace\n\nada@example.com\n\n## Skills\n\n- Rust and PostgreSQL\n";
-const CLASSIC_SETTINGS: &str = "{\n  \"$schema\": \".cac/settings.schema.json\",\n  \"root\": \"cv.md\",\n  \"theme\": \"classic\"\n}\n";
+const CLASSIC_SETTINGS: &str =
+    "{\n  \"$schema\": \"settings.schema.json\",\n  \"theme\": \"classic\"\n}\n";
 const WARNING_MARKDOWN: &str = "# Ada Lovelace\n\nada@example.com\n\n## Experience\n\n### Engineer, Example\n2020–Present\n\n- Helped my team ship software\n";
 const VARIANT_MARKDOWN: &str = "# Ada Lovelace\nEmail: ada@example.com\n\n## Platform\nKind: experience\n<!-- tags: backend -->\n\n### Platform Engineer\nPeriod: 2023-01–Present\n\n- Built the Platform API.\n\n## Web\nKind: experience\n<!-- tags: frontend -->\n\n### Frontend Engineer\nPeriod: 2022-01–2022-12\n\n- Built the Design system.\n\n## Skills\nKind: skills\n\n### Languages\n- Rust\n- TypeScript\n";
 
@@ -36,11 +37,18 @@ fn window_slashes(expected: &'static str) -> WindowSlashes {
     WindowSlashes(expected)
 }
 
+/// Like [`window_slashes`], for output that contains `expected`.
+fn slashes_contain(expected: &'static str) -> impl predicates::Predicate<[u8]> {
+    predicates::str::PredicateStrExt::from_utf8(predicates::function::function(
+        move |text: &str| text.replace('\\', "/").contains(expected),
+    ))
+}
+
 #[test]
 fn help_screens_match_snapshots() {
     let snapshots = [
         (&[][..], include_str!("snapshots/root-help.txt")),
-        (&["init"][..], include_str!("snapshots/init-help.txt")),
+        (&["new"][..], include_str!("snapshots/new-help.txt")),
         (&["build"][..], include_str!("snapshots/build-help.txt")),
         (&["check"][..], include_str!("snapshots/check-help.txt")),
         (&["convert"][..], include_str!("snapshots/convert-help.txt")),
@@ -98,7 +106,7 @@ fn theme_init_creates_a_development_project_from_arguments() {
         .success();
 
     let settings: serde_json::Value =
-        serde_json::from_slice(&fs::read(directory.path().join("settings.json")).unwrap()).unwrap();
+        serde_json::from_slice(&fs::read(settings_file(directory.path())).unwrap()).unwrap();
     assert_eq!(settings["theme"], "portfolio");
     assert!(
         settings.get("themeProject").is_none(),
@@ -121,11 +129,7 @@ fn theme_init_creates_a_development_project_from_arguments() {
 fn a_missing_theme_names_where_it_looked_and_the_next_command() {
     let directory = tempdir().unwrap();
     fs::write(directory.path().join("cv.md"), "# Ada\n").unwrap();
-    fs::write(
-        directory.path().join("settings.json"),
-        r#"{"theme":"nope"}"#,
-    )
-    .unwrap();
+    fs::write(settings_file(directory.path()), r#"{"theme":"nope"}"#).unwrap();
     Command::cargo_bin("cac")
         .unwrap()
         .current_dir(directory.path())
@@ -264,7 +268,7 @@ fn theme_test_and_pack_generate_verified_reproducible_artifacts() {
         .args(["theme", "test"])
         .assert()
         .success();
-    assert!(directory.path().join("offering/portfolio.pdf").is_file());
+    assert!(directory.path().join("dist/portfolio.pdf").is_file());
     assert!(
         directory
             .path()
@@ -370,7 +374,7 @@ fn build_tags_builds_named_variants_from_one_file() {
     let directory = tempdir().unwrap();
     fs::write(directory.path().join("cv.md"), VARIANT_MARKDOWN).unwrap();
     fs::write(
-        directory.path().join("settings.json"),
+        settings_file(directory.path()),
         r#"{"$schema":".cac/settings.schema.json","root":"cv.md","theme":"classic"}"#,
     )
     .unwrap();
@@ -387,8 +391,8 @@ fn build_tags_builds_named_variants_from_one_file() {
         ("backend", "Platform API", "Design system"),
         ("frontend", "Design system", "Platform API"),
     ] {
-        let offering = directory.path().join("offering");
-        let before = fs::read_dir(&offering)
+        let dist = directory.path().join("dist");
+        let before = fs::read_dir(&dist)
             .map(|entries| entries.count())
             .unwrap_or(0);
         Command::cargo_bin("cac")
@@ -398,16 +402,13 @@ fn build_tags_builds_named_variants_from_one_file() {
             .assert()
             .success()
             .stdout(predicates::str::contains("VARIANT ").and(predicates::str::contains("BUILT")));
-        let pdf = directory
-            .path()
-            .join("offering")
-            .join(format!("cv-{tags}.pdf"));
+        let pdf = directory.path().join("dist").join(format!("cv-{tags}.pdf"));
         let html = directory
             .path()
-            .join("offering")
+            .join("dist")
             .join(format!("cv-{tags}.html"));
         assert!(pdf.is_file(), "variant artifact exists: {}", pdf.display());
-        let after = fs::read_dir(&offering).unwrap().count();
+        let after = fs::read_dir(&dist).unwrap().count();
         assert_eq!(
             after,
             before + 2,
@@ -436,7 +437,7 @@ fn build_tags_builds_named_variants_from_one_file() {
         ])
         .assert()
         .success();
-    let strict = fs::read_to_string(directory.path().join("offering/cv-backend.html")).unwrap();
+    let strict = fs::read_to_string(directory.path().join("dist/cv-backend.html")).unwrap();
     assert!(
         !strict.contains("Languages"),
         "--only-tagged drops untagged sections"
@@ -469,7 +470,7 @@ fn schema_creates_updates_and_validates_project_settings() {
     let directory = tempdir().unwrap();
     let schema = directory.path().join(".cac/settings.schema.json");
     fs::write(
-        directory.path().join("settings.json"),
+        settings_file(directory.path()),
         r#"{"$schema":".cac/settings.schema.json","root":"cv.md","theme":"classic"}"#,
     )
     .unwrap();
@@ -481,7 +482,7 @@ fn schema_creates_updates_and_validates_project_settings() {
         .assert()
         .success()
         .stdout(window_slashes(
-            "CREATED .cac/settings.schema.json\nVALID settings.json\n",
+            "CREATED .cac/settings.schema.json\nVALID .cac/settings.json\n",
         ));
     let generated: serde_json::Value = serde_json::from_slice(&fs::read(&schema).unwrap()).unwrap();
     assert_eq!(generated["type"], "object");
@@ -499,7 +500,7 @@ fn schema_creates_updates_and_validates_project_settings() {
         .assert()
         .success()
         .stdout(window_slashes(
-            "UPDATED .cac/settings.schema.json\nVALID settings.json\n",
+            "UPDATED .cac/settings.schema.json\nVALID .cac/settings.json\n",
         ));
 
     Command::cargo_bin("cac")
@@ -508,10 +509,10 @@ fn schema_creates_updates_and_validates_project_settings() {
         .arg("schema")
         .assert()
         .success()
-        .stdout("VALID settings.json\n");
+        .stdout("VALID .cac/settings.json\n");
 
     fs::write(
-        directory.path().join("settings.json"),
+        settings_file(directory.path()),
         r#"{"page":{"paper":"a3"}}"#,
     )
     .unwrap();
@@ -547,94 +548,169 @@ fn convert_still_exports_native_json() {
 }
 
 #[test]
-fn init_creates_root_and_classic_settings_and_builds_html() {
-    let directory = tempdir().unwrap();
-    let input = directory.path().join("profile.md");
-    let output = directory.path().join("offering");
-
-    Command::cargo_bin("cac")
-        .unwrap()
-        .args(["init", "--output"])
-        .arg(&input)
-        .assert()
-        .success();
-    assert_eq!(
-        fs::read_to_string(directory.path().join("settings.json")).unwrap(),
-        "{\n  \"$schema\": \".cac/settings.schema.json\",\n  \"root\": \"profile.md\",\n  \"theme\": \"classic\"\n}\n"
-    );
-    assert!(directory.path().join(".cac/settings.schema.json").is_file());
-    Command::cargo_bin("cac")
-        .unwrap()
-        .arg("build")
-        .arg(&input)
-        .args(["--format", "html", "--output"])
-        .arg(&output)
-        .assert()
-        .success();
-
-    let html = fs::read_to_string(output.join("profile.html")).unwrap();
-    assert!(html.contains("Ada Lovelace"));
-}
-
-#[test]
-fn init_uses_the_format_default_output() {
+fn new_creates_a_project_that_builds_from_any_subfolder() {
     let directory = tempdir().unwrap();
 
     Command::cargo_bin("cac")
         .unwrap()
         .current_dir(directory.path())
-        .args(["init", "--format", "json"])
+        .args(["new", "my-cv"])
         .assert()
         .success()
-        .stdout(predicates::str::contains("CREATED cv.json"));
+        .stdout(window_slashes(
+            "CREATED my-cv/cv.md\nCREATED my-cv/.cac/settings.json\nCREATED my-cv/.cac/settings.schema.json\n",
+        ))
+        .stderr(predicates::str::contains("cd my-cv && cac build"));
+    let project = directory.path().join("my-cv");
+    assert_eq!(
+        fs::read_to_string(project.join(".cac/settings.json")).unwrap(),
+        CLASSIC_SETTINGS
+    );
+    assert_eq!(
+        fs::read_to_string(project.join("cv.md")).unwrap(),
+        cac_io::COMPACT_STARTER_MARKDOWN
+    );
+
+    // From a sub-folder, cac finds the project above and writes to its dist/.
+    fs::create_dir(project.join("notes")).unwrap();
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(project.join("notes"))
+        .args(["build", "--format", "html"])
+        .assert()
+        .success()
+        .stdout(window_slashes("BUILT ../dist/cv.html\n"));
+    let html = fs::read_to_string(project.join("dist/cv.html")).unwrap();
+    assert!(html.contains("Ada Lovelace"));
+
+    // `init` stays as an alias.
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .args(["init", "other"])
+        .assert()
+        .success();
+    assert!(directory.path().join("other/.cac/settings.json").is_file());
+}
+
+#[test]
+fn new_with_a_format_names_the_cv_in_settings() {
+    let directory = tempdir().unwrap();
+
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .args(["new", "--format", "json"])
+        .assert()
+        .success()
+        .stdout(predicates::str::starts_with("CREATED cv.json\n"))
+        .stderr(predicates::str::contains("run `cac build`"));
 
     let cv: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(directory.path().join("cv.json")).unwrap())
             .unwrap();
     assert_eq!(cv["profile"]["name"], "Ada Lovelace");
     assert_eq!(
-        fs::read_to_string(directory.path().join("settings.json")).unwrap(),
-        "{\n  \"$schema\": \".cac/settings.schema.json\",\n  \"root\": \"cv.json\",\n  \"theme\": \"classic\"\n}\n"
+        fs::read_to_string(settings_file(directory.path())).unwrap(),
+        "{\n  \"$schema\": \"settings.schema.json\",\n  \"root\": \"cv.json\",\n  \"theme\": \"classic\"\n}\n"
     );
 }
 
 #[test]
-fn init_uses_the_custom_output_as_the_settings_root() {
+fn new_imports_json_resume_from_stdin() {
     let directory = tempdir().unwrap();
 
     Command::cargo_bin("cac")
         .unwrap()
         .current_dir(directory.path())
-        .args(["init", "--format", "yaml", "--output", "new-cv.yaml"])
+        .args(["new", "--from", "-"])
+        .write_stdin(include_str!(
+            "../../../docs/examples/json-resume-import/resume.json"
+        ))
         .assert()
         .success();
-
-    let cv: serde_yaml_ng::Value =
-        serde_yaml_ng::from_str(&fs::read_to_string(directory.path().join("new-cv.yaml")).unwrap())
-            .unwrap();
-    assert_eq!(cv["profile"]["name"], "Ada Lovelace");
-    assert_eq!(
-        fs::read_to_string(directory.path().join("settings.json")).unwrap(),
-        "{\n  \"$schema\": \".cac/settings.schema.json\",\n  \"root\": \"new-cv.yaml\",\n  \"theme\": \"classic\"\n}\n"
+    assert!(
+        fs::read_to_string(directory.path().join("cv.md"))
+            .unwrap()
+            .starts_with("# Ada Lovelace\n")
     );
 }
 
 #[test]
-fn init_rejects_an_output_extension_that_does_not_match_the_format() {
+fn new_requires_force_to_replace_an_existing_cv_or_settings() {
     let directory = tempdir().unwrap();
+    let cv = directory.path().join("cv.md");
+    fs::write(&cv, "keep me").unwrap();
 
     Command::cargo_bin("cac")
         .unwrap()
         .current_dir(directory.path())
-        .args(["init", "--format", "json", "--output", "cv.md"])
+        .arg("new")
         .assert()
         .code(1)
         .stdout("")
+        .stderr("error: cv.md already exists; use --force to replace it\n");
+    assert_eq!(fs::read_to_string(&cv).unwrap(), "keep me");
+    assert!(!directory.path().join(".cac").exists());
+
+    fs::remove_file(&cv).unwrap();
+    let settings = settings_file(directory.path());
+    fs::write(&settings, "keep me").unwrap();
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .arg("new")
+        .assert()
+        .code(1)
         .stderr(predicates::str::contains(
-            "does not have an extension compatible with the `json` format",
+            ".cac/settings.json already exists",
         ));
-    assert!(!directory.path().join("cv.md").exists());
-    assert!(!directory.path().join("settings.json").exists());
+    assert!(!cv.exists());
+
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .args(["new", "--force"])
+        .assert()
+        .success();
+    assert!(cv.is_file());
+    assert_eq!(fs::read_to_string(settings).unwrap(), CLASSIC_SETTINGS);
+}
+
+#[test]
+fn settings_beside_the_cv_are_named_as_from_before_0_5() {
+    let directory = tempdir().unwrap();
+    fs::write(directory.path().join("cv.md"), CLEAN_MARKDOWN).unwrap();
+    fs::write(
+        directory.path().join("settings.json"),
+        r#"{"theme":"classic"}"#,
+    )
+    .unwrap();
+    for args in [&["build"][..], &["check"][..], &["fmt", "--dry-run"][..]] {
+        Command::cargo_bin("cac")
+            .unwrap()
+            .current_dir(directory.path())
+            .args(args)
+            .assert()
+            .code(1)
+            .stderr(predicates::str::contains(
+                "`settings.json` is from before 0.5: settings now live in `.cac/settings.json`",
+            ));
+    }
+    assert!(!directory.path().join(".cac").exists());
+
+    // Another tool's settings.json is not mistaken for cac's.
+    fs::write(
+        directory.path().join("settings.json"),
+        r#"{"editor.tabSize":2}"#,
+    )
+    .unwrap();
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .args(["build", "--format", "html"])
+        .assert()
+        .success();
 }
 
 #[test]
@@ -646,7 +722,7 @@ fn build_uses_the_settings_root_when_input_is_omitted() {
     )
     .unwrap();
     fs::write(
-        directory.path().join("settings.json"),
+        settings_file(directory.path()),
         r#"{"root":"primary.json","theme":"classic"}"#,
     )
     .unwrap();
@@ -658,10 +734,9 @@ fn build_uses_the_settings_root_when_input_is_omitted() {
         .assert()
         .success()
         .stdout(
-            predicates::str::contains("BUILT offering")
-                .and(predicates::str::contains("primary.html")),
+            predicates::str::contains("BUILT dist").and(predicates::str::contains("primary.html")),
         );
-    assert!(directory.path().join("offering/primary.html").is_file());
+    assert!(directory.path().join("dist/primary.html").is_file());
 }
 
 #[test]
@@ -669,7 +744,7 @@ fn build_uses_the_configured_artifact_name() {
     let directory = tempdir().unwrap();
     fs::write(directory.path().join("resume.md"), CLEAN_MARKDOWN).unwrap();
     fs::write(
-        directory.path().join("settings.json"),
+        settings_file(directory.path()),
         r#"{"root":"resume.md","naming":"Ada_Lovelace_Engineering","theme":"classic"}"#,
     )
     .unwrap();
@@ -681,13 +756,13 @@ fn build_uses_the_configured_artifact_name() {
         .assert()
         .success()
         .stdout(
-            predicates::str::contains("BUILT offering")
+            predicates::str::contains("BUILT dist")
                 .and(predicates::str::contains("Ada_Lovelace_Engineering.html")),
         );
     assert!(
         directory
             .path()
-            .join("offering/Ada_Lovelace_Engineering.html")
+            .join("dist/Ada_Lovelace_Engineering.html")
             .is_file()
     );
 }
@@ -703,7 +778,7 @@ fn build_resolves_root_relative_to_an_explicit_settings_file() {
     )
     .unwrap();
     fs::write(
-        project.join("settings.json"),
+        settings_file(&project),
         r#"{"root":"primary.json","theme":"classic"}"#,
     )
     .unwrap();
@@ -714,16 +789,13 @@ fn build_resolves_root_relative_to_an_explicit_settings_file() {
         .args([
             "build",
             "--settings",
-            "project/settings.json",
+            "project/.cac/settings.json",
             "--format",
             "html",
         ])
         .assert()
         .success()
-        .stdout(
-            predicates::str::contains("BUILT offering")
-                .and(predicates::str::contains("primary.html")),
-        );
+        .stdout(slashes_contain("BUILT project/dist/primary.html"));
 }
 
 #[test]
@@ -737,9 +809,7 @@ fn build_without_settings_falls_back_to_cv_markdown() {
         .args(["build", "--format", "html"])
         .assert()
         .success()
-        .stdout(
-            predicates::str::contains("BUILT offering").and(predicates::str::contains("cv.html")),
-        );
+        .stdout(predicates::str::contains("BUILT dist").and(predicates::str::contains("cv.html")));
     let generated: serde_json::Value = serde_json::from_slice(
         &fs::read(directory.path().join(".cac/settings.schema.json")).unwrap(),
     )
@@ -753,7 +823,7 @@ fn explicit_build_input_takes_precedence_over_the_settings_root() {
     let directory = tempdir().unwrap();
     fs::write(directory.path().join("selected.md"), CLEAN_MARKDOWN).unwrap();
     fs::write(
-        directory.path().join("settings.json"),
+        settings_file(directory.path()),
         r#"{"root":"missing.json","theme":"classic"}"#,
     )
     .unwrap();
@@ -765,8 +835,7 @@ fn explicit_build_input_takes_precedence_over_the_settings_root() {
         .assert()
         .success()
         .stdout(
-            predicates::str::contains("BUILT offering")
-                .and(predicates::str::contains("selected.html")),
+            predicates::str::contains("BUILT dist").and(predicates::str::contains("selected.html")),
         );
 }
 
@@ -881,44 +950,6 @@ fn convert_reads_structured_data_from_stdin() {
 }
 
 #[test]
-fn init_rejects_standard_output() {
-    let directory = tempdir().unwrap();
-
-    Command::cargo_bin("cac")
-        .unwrap()
-        .current_dir(directory.path())
-        .args(["init", "--output", "-"])
-        .assert()
-        .failure()
-        .stdout("")
-        .stderr(predicates::str::contains(
-            "cac init requires a file output; standard output is not supported",
-        ));
-    assert!(!directory.path().join("settings.json").exists());
-}
-
-#[test]
-fn init_imports_json_resume_from_stdin() {
-    let directory = tempdir().unwrap();
-    let output = directory.path().join("cv.md");
-
-    Command::cargo_bin("cac")
-        .unwrap()
-        .args(["init", "--from", "-", "--output"])
-        .arg(&output)
-        .write_stdin(include_str!(
-            "../../../docs/examples/json-resume-import/resume.json"
-        ))
-        .assert()
-        .success();
-    assert!(
-        fs::read_to_string(output)
-            .unwrap()
-            .starts_with("# Ada Lovelace\n")
-    );
-}
-
-#[test]
 fn convert_writes_only_document_content_to_stdout() {
     let directory = tempdir().unwrap();
     let input = directory.path().join("cv.md");
@@ -964,84 +995,10 @@ fn check_prints_a_final_result_and_uses_runtime_failure_status() {
 }
 
 #[test]
-fn init_requires_force_to_replace_an_existing_file() {
-    let directory = tempdir().unwrap();
-    let output = directory.path().join("cv.md");
-    fs::write(&output, "keep me").unwrap();
-
-    Command::cargo_bin("cac")
-        .unwrap()
-        .args(["init", "--output"])
-        .arg(&output)
-        .assert()
-        .code(1)
-        .stdout("")
-        .stderr(predicates::str::contains("use --force"));
-    assert_eq!(fs::read_to_string(&output).unwrap(), "keep me");
-
-    Command::cargo_bin("cac")
-        .unwrap()
-        .args(["init", "--output"])
-        .arg(&output)
-        .arg("--force")
-        .assert()
-        .success();
-    assert_ne!(fs::read_to_string(output).unwrap(), "keep me");
-    assert_eq!(
-        fs::read_to_string(directory.path().join("settings.json")).unwrap(),
-        CLASSIC_SETTINGS
-    );
-}
-
-#[test]
-fn init_requires_force_to_replace_existing_settings() {
-    let directory = tempdir().unwrap();
-    let output = directory.path().join("cv.md");
-    let settings = directory.path().join("settings.json");
-    fs::write(&settings, "keep me").unwrap();
-
-    Command::cargo_bin("cac")
-        .unwrap()
-        .args(["init", "--output"])
-        .arg(&output)
-        .assert()
-        .code(1)
-        .stdout("")
-        .stderr(predicates::str::contains("settings.json already exists"));
-    assert!(!output.exists());
-    assert_eq!(fs::read_to_string(&settings).unwrap(), "keep me");
-
-    Command::cargo_bin("cac")
-        .unwrap()
-        .args(["init", "--output"])
-        .arg(&output)
-        .arg("--force")
-        .assert()
-        .success();
-    assert!(output.is_file());
-    assert_eq!(fs::read_to_string(settings).unwrap(), CLASSIC_SETTINGS);
-}
-
-#[test]
-fn init_rejects_settings_as_the_cv_output() {
-    let directory = tempdir().unwrap();
-
-    Command::cargo_bin("cac")
-        .unwrap()
-        .current_dir(directory.path())
-        .args(["init", "--output", "./settings.json"])
-        .assert()
-        .code(1)
-        .stdout("")
-        .stderr(predicates::str::contains("reserved for theme settings"));
-    assert!(!directory.path().join("settings.json").exists());
-}
-
-#[test]
 fn build_replaces_an_existing_artifact() {
     let directory = tempdir().unwrap();
     let input = directory.path().join("cv.md");
-    let output = directory.path().join("offering");
+    let output = directory.path().join("dist");
     fs::create_dir(&output).unwrap();
     fs::write(&input, CLEAN_MARKDOWN).unwrap();
     fs::write(output.join("cv.html"), "old").unwrap();
@@ -1062,12 +1019,12 @@ fn build_replaces_an_existing_artifact() {
 fn build_reads_settings_beside_the_cv_and_reports_the_theme() {
     let directory = tempdir().unwrap();
     let input = directory.path().join("cv.md");
-    let output = directory.path().join("offering");
+    let output = directory.path().join("dist");
     let theme = directory.path().join(".cac/themes/compact");
     fs::create_dir_all(&theme).unwrap();
     fs::write(&input, CLEAN_MARKDOWN).unwrap();
     fs::write(
-        directory.path().join("settings.json"),
+        settings_file(directory.path()),
         r#"{"theme":"compact","page":{"margin":"12mm"}}"#,
     )
     .unwrap();
@@ -1203,7 +1160,7 @@ fn themes_search_info_install_and_build_from_a_registry() {
 
     fs::write(directory.path().join("cv.md"), CLEAN_MARKDOWN).unwrap();
     fs::write(
-        directory.path().join("settings.json"),
+        settings_file(directory.path()),
         r#"{"root":"cv.md","theme":"classic-blue"}"#,
     )
     .unwrap();
@@ -1214,7 +1171,7 @@ fn themes_search_info_install_and_build_from_a_registry() {
         .assert()
         .success()
         .stdout(predicates::str::contains("THEME classic-blue (project)"));
-    assert!(directory.path().join("offering/cv.pdf").is_file());
+    assert!(directory.path().join("dist/cv.pdf").is_file());
 
     Command::cargo_bin("cac")
         .unwrap()
@@ -1225,7 +1182,7 @@ fn themes_search_info_install_and_build_from_a_registry() {
         .success()
         .stdout("INSTALLED classic-left (project)\n");
     fs::write(
-        directory.path().join("settings.json"),
+        settings_file(directory.path()),
         r#"{"root":"cv.md","theme":"classic-left"}"#,
     )
     .unwrap();
@@ -1446,7 +1403,7 @@ fn formatter_canonicalizes_markdown_and_uses_project_source_format() {
     ] {
         fs::write(directory.path().join(filename), source).unwrap();
         fs::write(
-            directory.path().join("settings.json"),
+            settings_file(directory.path()),
             format!("{{\"root\":\"{filename}\"}}"),
         )
         .unwrap();
@@ -1525,7 +1482,7 @@ fn build_tags_names_come_from_the_normalized_sorted_set() {
     let directory = tempdir().unwrap();
     fs::write(directory.path().join("cv.md"), VARIANT_MARKDOWN).unwrap();
     fs::write(
-        directory.path().join("settings.json"),
+        settings_file(directory.path()),
         r#"{"$schema":".cac/settings.schema.json","root":"cv.md","theme":"classic"}"#,
     )
     .unwrap();
@@ -1536,8 +1493,8 @@ fn build_tags_names_come_from_the_normalized_sorted_set() {
         .assert()
         .success();
     for tags in ["frontend,backend", "backend,frontend", "Backend, FRONTEND"] {
-        let offering = directory.path().join("offering");
-        let pdf = offering.join("cv-backend_frontend.pdf");
+        let dist = directory.path().join("dist");
+        let pdf = dist.join("cv-backend_frontend.pdf");
         Command::cargo_bin("cac")
             .unwrap()
             .current_dir(directory.path())
@@ -1601,7 +1558,7 @@ fn build_honours_the_on_disk_bridge_files() {
         .args(["build", "--format", "pdf"])
         .assert()
         .success();
-    let built = directory.path().join("offering/cv.pdf");
+    let built = directory.path().join("dist/cv.pdf");
     let plain = fs::read(&built).unwrap();
     // Mark the bridge and rebuild: the on-disk main.typ is what runs, so
     // the artifact changes instead of silently ignoring the edit.
@@ -1716,7 +1673,7 @@ fn legacy_theme_notice_follows_the_exported_value_not_the_source_text() {
     let theme = directory.path().join(".cac/themes/probe");
     fs::create_dir_all(&theme).unwrap();
     fs::write(
-        directory.path().join("settings.json"),
+        settings_file(directory.path()),
         r#"{"root":"cv.md","theme":"probe"}"#,
     )
     .unwrap();
@@ -1750,7 +1707,7 @@ fn legacy_theme_notice_follows_the_exported_value_not_the_source_text() {
 }
 
 #[test]
-fn a_missing_cv_names_the_file_and_suggests_init_without_side_effects() {
+fn a_missing_cv_names_the_file_and_suggests_new_without_side_effects() {
     let directory = tempdir().unwrap();
     for args in [vec!["check"], vec!["build"], vec!["fmt", "missing.md"]] {
         Command::cargo_bin("cac")
@@ -1760,7 +1717,7 @@ fn a_missing_cv_names_the_file_and_suggests_init_without_side_effects() {
             .assert()
             .failure()
             .stderr(predicates::str::contains("was not found"))
-            .stderr(predicates::str::contains("cac init"))
+            .stderr(predicates::str::contains("`cac new`"))
             .stderr(predicates::str::contains("os error").not());
     }
     assert!(
@@ -1773,7 +1730,7 @@ fn a_missing_cv_names_the_file_and_suggests_init_without_side_effects() {
 fn build_dash_output_writes_one_format_to_stdout() {
     let directory = tempdir().unwrap();
     fs::write(directory.path().join("cv.md"), CLEAN_MARKDOWN).unwrap();
-    fs::write(directory.path().join("settings.json"), CLASSIC_SETTINGS).unwrap();
+    fs::write(settings_file(directory.path()), CLASSIC_SETTINGS).unwrap();
     let output = Command::cargo_bin("cac")
         .unwrap()
         .current_dir(directory.path())
@@ -1807,4 +1764,11 @@ fn build_dash_output_writes_one_format_to_stdout() {
         .failure()
         .stderr(predicates::str::contains("one format"));
     assert!(!directory.path().join("-").exists());
+}
+
+/// The project settings file under `root`, with `.cac/` created so a test
+/// can write it directly.
+fn settings_file(root: &std::path::Path) -> std::path::PathBuf {
+    fs::create_dir_all(root.join(".cac")).unwrap();
+    root.join(".cac/settings.json")
 }

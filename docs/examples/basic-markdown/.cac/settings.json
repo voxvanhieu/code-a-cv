@@ -1,5 +1,5 @@
 {
-  "$schema": ".cac/settings.schema.json",
+  "$schema": "settings.schema.json",
   "root": "Ada_Lovelace.md",
   "naming": "Ada_Lovelace_BasicMarkdown",
   "theme": "classic"

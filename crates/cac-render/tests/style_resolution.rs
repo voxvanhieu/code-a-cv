@@ -1,4 +1,4 @@
-//! The S1 acceptance: every settings.json in docs/examples resolves to the
+//! The S1 acceptance: every .cac/settings.json in docs/examples resolves to the
 //! same style sheet through the legacy shim as its modern spelling would,
 //! deprecated keys carry advisories naming their replacements, and unknown
 //! keys report their path.
@@ -13,7 +13,7 @@ fn resolve_settings(source: &str) -> cac_render::ResolvedStyle {
 
 #[test]
 fn complete_cv_settings_shim_to_the_same_sheet_as_the_new_spelling() {
-    let legacy = std::fs::read_to_string("../../docs/examples/complete-cv/settings.json")
+    let legacy = std::fs::read_to_string("../../docs/examples/complete-cv/.cac/settings.json")
         .expect("example settings");
     let shimmed = resolve_settings(&legacy);
     let modern = resolve_settings(
@@ -45,8 +45,9 @@ fn complete_cv_settings_shim_to_the_same_sheet_as_the_new_spelling() {
 
 #[test]
 fn customized_layout_settings_shim_to_the_same_sheet_as_the_new_spelling() {
-    let legacy = std::fs::read_to_string("../../docs/examples/customized-layout/settings.json")
-        .expect("example settings");
+    let legacy =
+        std::fs::read_to_string("../../docs/examples/customized-layout/.cac/settings.json")
+            .expect("example settings");
     let shimmed = resolve_settings(&legacy);
     let modern = resolve_settings(
         r##"{
@@ -78,9 +79,10 @@ fn plain_examples_resolve_to_the_defaults() {
         "format-conversion",
         "structured-formats",
     ] {
-        let source =
-            std::fs::read_to_string(format!("../../docs/examples/{directory}/settings.json"))
-                .expect("example settings");
+        let source = std::fs::read_to_string(format!(
+            "../../docs/examples/{directory}/.cac/settings.json"
+        ))
+        .expect("example settings");
         let resolved = resolve_settings(&source);
         assert_eq!(
             resolved,

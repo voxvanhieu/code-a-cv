@@ -11,7 +11,7 @@ cac theme install classic-blue --local
 ```
 
 `--local` installs into this project's `.cac/themes/`. Omit it to install for
-all your projects. Set the theme in the existing `settings.json`:
+all your projects. Set the theme in the project's `.cac/settings.json`:
 
 ```json
 {

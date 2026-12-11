@@ -24,7 +24,7 @@ pub enum Error {
     #[error("could not serialize TOML: {0}")]
     Toml(#[from] toml::ser::Error),
     #[error(
-        "CV file `{}` was not found; run `cac init` to start one here, or pass the path to your CV",
+        "CV file `{}` was not found; run `cac new` to start a CV project here, or pass the path to your CV",
         .0.display()
     )]
     InputMissing(PathBuf),
@@ -35,14 +35,11 @@ pub enum Error {
     },
     #[error("{0} already exists; use --force to replace it")]
     Exists(PathBuf),
-    #[error("{0} is reserved for theme settings; choose another CV output path")]
-    SettingsOutput(PathBuf),
-    #[error("cac init requires a file output; standard output is not supported")]
-    InitStdout,
-    #[error("CV output `{path}` does not have an extension compatible with the `{format}` format")]
-    InitOutputFormat { path: PathBuf, format: &'static str },
-    #[error("CV output `{0}` must have a UTF-8 file name for settings.json")]
-    CvFileName(PathBuf),
+    #[error(
+        "`{}` is from before 0.5: settings now live in `.cac/settings.json`; move it there (`mkdir -p .cac && mv settings.json .cac/`) and set its \"$schema\" to \"settings.schema.json\"",
+        .0.display()
+    )]
+    LegacySettings(PathBuf),
     #[error("input path `{0}` has no supported extension")]
     Unsupported(PathBuf),
     #[error("CV checks failed")]

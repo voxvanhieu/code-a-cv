@@ -18,10 +18,9 @@ pub const AFTER_HELP: &str =
 pub struct Args {
     #[arg(
         value_name = "FILE",
-        default_value = "cv.md",
-        help = "Read a CV source file; use - for stdin"
+        help = "Read a CV source file; defaults to the project's CV; use - for stdin"
     )]
-    input: PathBuf,
+    input: Option<PathBuf>,
     #[arg(
         long,
         value_name = "FORMAT",
@@ -42,7 +41,11 @@ pub struct Args {
 }
 
 pub fn run(args: Args) -> Result<()> {
-    let cv = read_cv(&args.input, args.input_format)?;
+    let input = match args.input {
+        Some(input) => input,
+        None => crate::project::Project::discover(Path::new("."))?.cv_path(),
+    };
+    let cv = read_cv(&input, args.input_format)?;
     if args.explain {
         println!("{}", serde_json::to_string_pretty(&cv)?);
     }

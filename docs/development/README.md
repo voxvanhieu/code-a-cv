@@ -43,14 +43,14 @@ $ cargo run -p cac -- --help
 To exercise the default workflow in the repository directory, create and build the ignored `cv.md` file:
 
 ```console
-$ cargo run -p cac -- init
+$ cargo run -p cac -- new
 $ cargo run -p cac -- build
 ```
 
-The initialization also writes `settings.json` with `cv.md` as the root CV and
-the embedded `classic` theme selected. It synchronizes the bundled settings
+`cac new` also writes `.cac/settings.json` with the embedded `classic` theme
+selected. It synchronizes the bundled settings
 schema to `.cac/settings.schema.json`; builds refresh that file when needed.
-The build writes `offering/cv.pdf`. Both `cv.md` and `offering/` are ignored by Git.
+The build writes `dist/cv.pdf`. `cv.md`, `.cac/` and `dist/` are ignored by Git.
 
 ## Architecture
 

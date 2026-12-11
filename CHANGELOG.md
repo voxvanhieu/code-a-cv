@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### CV projects (0.5)
+
+- Settings move to `.cac/settings.json`. Every command finds the project by walking up to the nearest folder with `.cac/settings.json`, so `cac build` works from any sub-folder. A `settings.json` beside the CV stops the command with a message saying where to move it; there is no migration command.
+- `cac new [DIR]` starts a project with a short starter CV (`init` remains an alias). `-o/--output` on `init` is gone: the CV is `cv.<format>` in the project folder.
+- `cac build` writes to the project's `dist/` folder by default instead of `offering/`; `cac theme test` writes its PDFs there too.
+
 - Build and smoke-test the Apple Silicon CI jobs on macOS 15 because the macOS 14 hosted runners were retired.
 - Drop macOS Intel support; releases and CI now target Apple Silicon (`aarch64-apple-darwin`) only. Existing Intel Mac installs keep working through already-published 0.3.0 artifacts.
 - Check Cargo dependencies and the pinned Rust toolchain weekly with Dependabot, and use the repository toolchain in CI and local development.

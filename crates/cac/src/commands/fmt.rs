@@ -13,7 +13,9 @@ pub const AFTER_HELP: &str = "Examples:\n  cac fmt cv.md\n  cac fmt cv.json\n  c
 
 #[derive(ClapArgs)]
 pub struct Args {
-    #[arg(help = "Read a CV source; defaults to settings.json root, then cv.md; use - for stdin")]
+    #[arg(
+        help = "Read a CV source; defaults to the project's CV (settings `root`, then cv.md); use - for stdin"
+    )]
     input: Option<PathBuf>,
     #[arg(
         long,
@@ -55,17 +57,7 @@ impl From<Style> for MarkdownStyle {
 pub fn run(args: Args) -> Result<()> {
     let input = match args.input {
         Some(input) => input,
-        None => {
-            let settings = PathBuf::from("settings.json");
-            if settings.is_file() {
-                cac_render::Settings::from_path(&settings)?
-                    .root
-                    .map(PathBuf::from)
-                    .unwrap_or_else(|| PathBuf::from("cv.md"))
-            } else {
-                PathBuf::from("cv.md")
-            }
-        }
+        None => crate::project::Project::discover(std::path::Path::new("."))?.cv_path(),
     };
     let format = if let Some(format) = args.input_format {
         format.into()

@@ -29,8 +29,8 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    #[command(about = init::ABOUT, after_help = init::AFTER_HELP)]
-    Init(init::Args),
+    #[command(about = init::ABOUT, after_help = init::AFTER_HELP, visible_alias = "init")]
+    New(init::Args),
     #[command(about = build::ABOUT, after_help = build::AFTER_HELP)]
     Build(build::Args),
     #[command(about = check::ABOUT, after_help = check::AFTER_HELP)]
@@ -48,7 +48,7 @@ enum Command {
 impl Cli {
     pub fn run(self) -> Result<()> {
         match self.command {
-            Command::Init(args) => init::run(args),
+            Command::New(args) => init::run(args),
             Command::Build(args) => build::run(args),
             Command::Check(args) => check::run(args),
             Command::Convert(args) => convert::run(args),

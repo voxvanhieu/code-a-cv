@@ -3,7 +3,7 @@ Format a CV in its existing source format
 Usage: cac fmt [OPTIONS] [INPUT]
 
 Arguments:
-  [INPUT]  Read a CV source; defaults to settings.json root, then cv.md; use - for stdin
+  [INPUT]  Read a CV source; defaults to the project's CV (settings `root`, then cv.md); use - for stdin
 
 Options:
       --input-format <INPUT_FORMAT>  Set the input format; stdin defaults to markdown [possible values: markdown, yaml, json, toml, jsonresume]

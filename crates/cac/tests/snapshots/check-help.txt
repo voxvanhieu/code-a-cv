@@ -3,7 +3,7 @@ Check CV content
 Usage: cac check [OPTIONS] [FILE]
 
 Arguments:
-  [FILE]  Read a CV source file; use - for stdin [default: cv.md]
+  [FILE]  Read a CV source file; defaults to the project's CV; use - for stdin
 
 Options:
       --input-format <FORMAT>  Set the input format; stdin defaults to markdown [possible values: markdown, yaml, json, toml, jsonresume]

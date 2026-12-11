@@ -1,12 +1,13 @@
 use std::fs;
 use std::io::Write as _;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use clap::{Args as ClapArgs, ValueEnum};
 
 use crate::cli::CvFormat;
 use crate::commands::schema;
 use crate::error::Result;
+use crate::project::{self, Project};
 use crate::source::{input_stem, is_stdio, print_result, read_cv};
 
 pub const ABOUT: &str = "Validate and render a CV as PDF or HTML";
@@ -17,7 +18,7 @@ pub const AFTER_HELP: &str =
 pub struct Args {
     #[arg(
         value_name = "FILE",
-        help = "Read a CV source file; defaults to settings.json root, then cv.md; use - for stdin"
+        help = "Read a CV source file; defaults to the project's CV (settings `root`, then cv.md); use - for stdin"
     )]
     input: Option<PathBuf>,
     #[arg(
@@ -40,14 +41,13 @@ pub struct Args {
         short,
         long,
         value_name = "DIR",
-        default_value = "offering",
-        help = "Write artifacts to DIR, replacing existing artifacts; use - to write one format to stdout"
+        help = "Write artifacts to DIR (default: dist/ in the project), replacing existing artifacts; use - to write one format to stdout"
     )]
-    output: PathBuf,
+    output: Option<PathBuf>,
     #[arg(
         long,
         value_name = "FILE",
-        help = "Read rendering settings from FILE; defaults to settings.json beside the CV"
+        help = "Read rendering settings from FILE; defaults to the project's .cac/settings.json"
     )]
     settings: Option<PathBuf>,
     #[arg(
@@ -71,56 +71,28 @@ enum OutputFormat {
 }
 
 pub fn run(args: Args) -> Result<()> {
-    let to_stdout = is_stdio(&args.output);
+    let to_stdout = args.output.as_deref().is_some_and(is_stdio);
     if to_stdout && args.formats.len() != 1 {
         return Err(crate::error::Error::Message(
             "`-o -` writes one format to standard output; choose it with --format pdf or --format html"
                 .into(),
         ));
     }
-    let current_directory = std::env::current_dir()?;
-    let settings_path = args.settings.or_else(|| {
-        let directory = args
-            .input
-            .as_deref()
-            .and_then(|input| (!is_stdio(input)).then(|| input.parent()))
-            .flatten()
-            .unwrap_or(&current_directory);
-        let path = directory.join("settings.json");
-        path.is_file().then_some(path)
-    });
-    let schema_project = if let Some(project) = settings_path.as_deref().and_then(Path::parent) {
-        project.to_path_buf()
-    } else if let Some(input) = args.input.as_deref() {
-        project_directory(input)?
-    } else {
-        current_directory.clone()
+    let project = match &args.settings {
+        Some(path) => Project::with_settings(path)?,
+        None => Project::discover(&project::start_for(args.input.as_deref()))?,
     };
-    let settings = settings_path
-        .as_deref()
-        .map(cac_render::Settings::from_path)
-        .transpose()?
-        .unwrap_or_default();
-    let input = args.input.unwrap_or_else(|| {
-        settings.root.as_deref().map_or_else(
-            || PathBuf::from("cv.md"),
-            |root| {
-                settings_path
-                    .as_deref()
-                    .and_then(Path::parent)
-                    .unwrap_or(&current_directory)
-                    .join(root)
-            },
-        )
-    });
+    let input = args.input.clone().unwrap_or_else(|| project.cv_path());
     let cv = read_cv(&input, args.input_format)?;
     // Only once there is a CV to build: a mistyped command in an empty
     // folder must not leave a .cac directory behind.
     if to_stdout {
-        schema::sync_and_report_to_stderr(&schema_project)?;
+        schema::sync_and_report_to_stderr(&project.root)?;
     } else {
-        schema::sync_and_report(&schema_project)?;
+        schema::sync_and_report(&project.root)?;
     }
+    let output = args.output.clone().unwrap_or_else(|| project.output_dir());
+    let settings = project.settings.clone();
     let mut stem = settings
         .naming
         .as_deref()
@@ -168,11 +140,10 @@ pub fn run(args: Args) -> Result<()> {
         stem = format!("{stem}-{variant}");
         kept
     };
-    let project = project_directory(&input)?;
     let resolved_style = cac_render::resolved_style_for(&settings, settings.theme_name())
         .map_err(|error| cac_render::SettingsError::Style(error.to_string()))?;
     let render_options = cac_render::RenderOptions {
-        project_dir: Some(project.join(".cac")),
+        project_dir: Some(project.cac_dir()),
         user_dir: user_cac_directory(),
         settings,
     };
@@ -197,18 +168,18 @@ pub fn run(args: Args) -> Result<()> {
         stdout.flush()?;
         return Ok(());
     }
-    fs::create_dir_all(&args.output)?;
+    fs::create_dir_all(&output)?;
     for format in args.formats {
         let path = match format {
             OutputFormat::Pdf => {
                 let rendered = cac_render::render_pdf_with_options(&cv, &render_options)?;
                 println!("THEME {} ({})", rendered.theme, rendered.theme_source);
-                let path = args.output.join(format!("{stem}.pdf"));
+                let path = output.join(format!("{stem}.pdf"));
                 fs::write(&path, rendered.bytes)?;
                 path
             }
             OutputFormat::Html => {
-                let path = args.output.join(format!("{stem}.html"));
+                let path = output.join(format!("{stem}.html"));
                 fs::write(
                     &path,
                     cac_render::render_html_for_sheet(&cv, &resolved_style),
@@ -257,20 +228,6 @@ fn valid_variant_tag(tag: &str) -> std::result::Result<(), String> {
             "variant tag `{tag}` must be lowercase letters, digits, and inner hyphens"
         ))
     }
-}
-
-fn project_directory(input: &Path) -> Result<PathBuf> {
-    if is_stdio(input) {
-        return Ok(std::env::current_dir()?);
-    }
-    // A bare "cv.md" has an empty parent; the "." keeps the jailed project
-    // lookups absolute instead of cwd-relative.
-    let parent = input
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty());
-    Ok(parent
-        .map(|parent| parent.to_path_buf())
-        .unwrap_or_else(|| PathBuf::from(".")))
 }
 
 fn user_cac_directory() -> Option<PathBuf> {

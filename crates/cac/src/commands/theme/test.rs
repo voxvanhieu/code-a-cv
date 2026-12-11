@@ -101,16 +101,16 @@ fn test_current_with_shared(shared: bool) -> Result<TestedTheme> {
         })
         .collect();
     metadata::validate_packaged(&manifest).map_err(Error::ThemeProject)?;
-    let offering = project.root.join("offering");
-    if let Ok(metadata) = fs::symlink_metadata(&offering)
+    let output = project.root.join(crate::project::OUTPUT_DIR);
+    if let Ok(metadata) = fs::symlink_metadata(&output)
         && (!metadata.is_dir() || metadata.file_type().is_symlink())
     {
         return Err(Error::ThemeProject(
-            "offering must be a regular directory".into(),
+            "dist must be a regular directory".into(),
         ));
     }
-    fs::create_dir_all(&offering)?;
-    let pdf_path = offering.join(format!("{}.pdf", project.name));
+    fs::create_dir_all(&output)?;
+    let pdf_path = output.join(format!("{}.pdf", project.name));
     let mut artifacts = vec![
         (theme_dir.join("README.md"), generated["README.md"].clone()),
         (
@@ -122,7 +122,7 @@ fn test_current_with_shared(shared: bool) -> Result<TestedTheme> {
     ];
     for artifact in shared_artifacts {
         artifacts.push((
-            offering.join(format!("{}-shared-{}.pdf", project.name, artifact.name)),
+            output.join(format!("{}-shared-{}.pdf", project.name, artifact.name)),
             artifact.pdf.bytes,
         ));
     }

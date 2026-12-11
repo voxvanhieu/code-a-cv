@@ -71,5 +71,14 @@ pub fn input_stem(path: &Path) -> &str {
 }
 
 pub fn print_result(action: &str, path: &Path) {
-    println!("{} {}", action.to_ascii_uppercase(), path.display());
+    println!(
+        "{} {}",
+        action.to_ascii_uppercase(),
+        display(path).display()
+    );
+}
+
+/// A path as cac prints it: `./dist/cv.pdf` reads as `dist/cv.pdf`.
+pub fn display(path: &Path) -> &Path {
+    path.strip_prefix(".").unwrap_or(path)
 }

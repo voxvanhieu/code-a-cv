@@ -151,7 +151,7 @@ fn scaffold(name: &str, author: &str, author_url: Option<url::Url>) -> Result<()
     let theme_dir = Path::new(".cac/themes").join(name);
     for path in [
         Path::new("cv.md"),
-        Path::new("settings.json"),
+        Path::new(crate::project::SETTINGS),
         Path::new(".cac/settings.schema.json"),
         theme_dir.as_path(),
     ] {
@@ -189,7 +189,7 @@ fn scaffold(name: &str, author: &str, author_url: Option<url::Url>) -> Result<()
     fs::write("cv.md", cac_io::STARTER_MARKDOWN)?;
     let mut settings_bytes = serde_json::to_vec_pretty(&settings)?;
     settings_bytes.push(b'\n');
-    fs::write("settings.json", settings_bytes)?;
+    fs::write(crate::project::SETTINGS, settings_bytes)?;
     schema::sync(Path::new(""))?;
     fs::write(
         theme_dir.join("theme.json"),
@@ -216,7 +216,7 @@ fn scaffold(name: &str, author: &str, author_url: Option<url::Url>) -> Result<()
     let cv_source = fs::read_to_string("cv.md")?;
     let cv = cac_io::parse(&cv_source, cac_io::InputFormat::Markdown)?;
     fs::write(Path::new(".cac/cv.json"), cac_render::view_json(&cv))?;
-    let settings = cac_render::Settings::from_path(Path::new("settings.json"))?;
+    let settings = cac_render::Settings::from_path(Path::new(crate::project::SETTINGS))?;
     let theme_name = settings.theme.clone().unwrap_or_else(|| name.to_owned());
     fs::write(
         Path::new(".cac/style.json"),
@@ -228,7 +228,7 @@ fn scaffold(name: &str, author: &str, author_url: Option<url::Url>) -> Result<()
     )?;
     for path in [
         Path::new("cv.md"),
-        Path::new("settings.json"),
+        Path::new(crate::project::SETTINGS),
         Path::new(".cac/settings.schema.json"),
         theme_dir.join("theme.json").as_path(),
         theme_dir.join("theme.typ").as_path(),

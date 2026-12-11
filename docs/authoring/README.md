@@ -4,21 +4,21 @@ Create, write, check, and render a CV with Code a CV. Install `cac` using the
 [repository instructions](../../README.md), then start a project:
 
 ```sh
-mkdir my-cv
+cac new my-cv
 cd my-cv
-cac init
 ```
 
-This creates `cv.md`, `settings.json`, and an editor schema. Edit the starter with
+This creates a short `cv.md`, `.cac/settings.json`, and an editor schema. Edit the starter with
 your own details using [FieldMark](fieldmark.md), our Markdown style with readable
 fields such as `Kind:`, `Organization:`, and `Period:`. Optional fields can be removed.
 
 ```sh
-cac check cv.md
+cac check
 cac build
 ```
 
-The default PDF is `offering/cv.pdf`. Content suggestions from `cac check` are
+The default PDF is `dist/cv.pdf`. Every command finds the project by walking up
+to the nearest folder with `.cac/settings.json`, so it works from any sub-folder. Content suggestions from `cac check` are
 advisory; invalid source data must be corrected before building.
 
 Formatting is optional: `cac fmt` formats the project source in place, preserving

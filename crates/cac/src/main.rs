@@ -1,6 +1,7 @@
 mod cli;
 mod commands;
 mod error;
+mod project;
 mod source;
 
 use std::process::ExitCode;

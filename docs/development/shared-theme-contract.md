@@ -192,7 +192,7 @@ are loaded through `#[cfg(test)]` declarations so they can test private helpers.
 
 Run `cac theme test --shared` in a theme-development project. It runs the normal
 preview plus bundled fixtures and stages artifacts only after all checks pass.
-Fixture PDFs are `offering/<theme>-shared-<fixture>.pdf`; they do not replace the
+Fixture PDFs are `dist/<theme>-shared-<fixture>.pdf`; they do not replace the
 project preview or enter package inventory. `cac theme test` and `cac theme pack`
 retain the project-specific workflow.
 

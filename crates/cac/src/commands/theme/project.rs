@@ -10,7 +10,7 @@ pub(super) struct Project {
 
 pub(super) fn current() -> Result<Project> {
     let root = std::env::current_dir()?;
-    let settings = cac_render::Settings::from_path(&root.join("settings.json"))?;
+    let settings = cac_render::Settings::from_path(&root.join(crate::project::SETTINGS))?;
     let name = settings.theme.clone().ok_or_else(|| {
         Error::ThemeProject("the current directory is not a theme project".into())
     })?;
@@ -36,7 +36,7 @@ pub(super) fn current() -> Result<Project> {
 /// would let `theme remove` delete the theme under development in every
 /// freshly initialized project.
 fn is_theme_project() -> Result<Option<bool>> {
-    if !Path::new("settings.json").is_file() {
+    if !Path::new(crate::project::SETTINGS).is_file() {
         return Ok(None);
     }
     Ok(Some(Path::new(".cac/main.typ").is_file()))
@@ -52,10 +52,10 @@ pub(super) fn reject_install() -> Result<()> {
 }
 
 pub(super) fn reject_selected_removal(name: &str) -> Result<()> {
-    if !Path::new("settings.json").is_file() {
+    if !Path::new(crate::project::SETTINGS).is_file() {
         return Ok(());
     }
-    let settings = cac_render::Settings::from_path(Path::new("settings.json"))?;
+    let settings = cac_render::Settings::from_path(Path::new(crate::project::SETTINGS))?;
     if settings.theme.as_deref() == Some(name) && Path::new(".cac/themes").join(name).is_dir() {
         return Err(Error::ThemeProject(format!(
             "theme `{name}` is being developed and cannot be removed"

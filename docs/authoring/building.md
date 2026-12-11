@@ -4,7 +4,7 @@
 
 ## Render PDF or HTML
 
-Run commands from the CV project directory:
+Run commands anywhere inside the CV project, the folder that holds `.cac/`:
 
 ```sh
 cac build
@@ -13,18 +13,18 @@ cac build cv.yaml --format pdf
 cac build cv.md --output previews
 ```
 
-`cac build` selects the `root` in `settings.json`, falling back to `cv.md`.
-An explicit filename selects that source. Output defaults to `offering/`;
+`cac build` selects the `root` in `.cac/settings.json`, falling back to `cv.md`.
+An explicit filename selects that source. Output defaults to the project's `dist/`;
 existing artifacts with the same names are replaced. HTML uses the HTML renderer;
 Typst theme layouts and PDF typography settings apply to PDF output.
 
 ## Project settings
 
-The starter creates `settings.json`. For example:
+Settings live in `.cac/settings.json`. `cac new` creates it. For example:
 
 ```json
 {
-  "$schema": ".cac/settings.schema.json",
+  "$schema": "settings.schema.json",
   "root": "cv.md",
   "naming": "Ada_Lovelace_Engineering",
   "theme": "classic",
@@ -34,11 +34,15 @@ The starter creates `settings.json`. For example:
 ```
 
 `root` selects the input; `naming` selects the artifact basename. This example
-produces `offering/Ada_Lovelace_Engineering.pdf`. Without `naming`, the source
+produces `dist/Ada_Lovelace_Engineering.pdf`. Without `naming`, the source
 filename supplies the basename.
 
-`cac init` and `cac build` refresh `.cac/settings.schema.json` for editor
+`cac new` and `cac build` refresh `.cac/settings.schema.json` for editor
 completion and validation. Use that schema to explore supported settings.
-Pass `--settings path/to/settings.json` to select a settings file explicitly.
+Pass `--settings path/to/.cac/settings.json` to select a settings file explicitly.
+
+A `settings.json` beside the CV is from before 0.5. cac stops with a message
+instead of reading it; move it to `.cac/settings.json` and set its `"$schema"` to
+`"settings.schema.json"`.
 See [using themes](themes.md) for theme selection and the
 [customized-layout example](../examples/customized-layout/README.md) for layout settings.

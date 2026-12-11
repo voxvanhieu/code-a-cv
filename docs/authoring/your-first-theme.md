@@ -27,7 +27,7 @@ answer: `cac theme init my-theme --author "Ada" --no-input`. You now have:
   main.typ          a root document rendering your CV
   themes/my-theme/  your theme: theme.json + theme.typ
 cv.md               the starter CV
-settings.json       selects your theme
+.cac/settings.json  selects your theme
 ```
 
 Because `.cac/` holds **real files**, editors with a Typst extension and
