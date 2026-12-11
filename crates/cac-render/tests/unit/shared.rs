@@ -200,3 +200,66 @@ fn rich_paragraphs_and_lists_do_not_overlap_neighboring_content() {
         );
     }
 }
+
+fn section(id: &str, kind: &str, title: &str) -> Value {
+    serde_json::json!({"id": id, "kind": kind, "title": title, "entries": []})
+}
+
+#[test]
+fn regions_place_sections_by_id_or_kind_before_the_catch_all() {
+    let regions = BTreeMap::from([
+        ("main".to_string(), vec!["*".to_string()]),
+        (
+            "sidebar".to_string(),
+            vec!["skills".to_string(), "contact-notes".to_string()],
+        ),
+    ]);
+    assert_eq!(
+        region_of(&section("ky-nang", "skills", "Kỹ năng"), &regions),
+        "sidebar"
+    );
+    assert_eq!(
+        region_of(&section("contact-notes", "text", "Notes"), &regions),
+        "sidebar"
+    );
+    assert_eq!(
+        region_of(&section("work", "experience", "Work"), &regions),
+        "main"
+    );
+    assert_eq!(
+        region_of(&section("work", "experience", "Work"), &BTreeMap::new()),
+        ""
+    );
+}
+
+#[test]
+fn order_is_checked_within_each_region_only() {
+    let regions = BTreeMap::from([
+        ("main".to_string(), vec!["*".to_string()]),
+        ("sidebar".to_string(), vec!["skills".to_string()]),
+    ]);
+    let sections = [
+        section("work", "experience", "WorkMarker"),
+        section("skills", "skills", "SkillsMarker"),
+        section("study", "education", "StudyMarker"),
+    ];
+    // The sidebar is drawn first, so its section precedes the main column.
+    let text = "SkillsMarkerWorkMarkerStudyMarker";
+    let mut placed = BTreeMap::<&str, Vec<&Value>>::new();
+    for section in &sections {
+        placed
+            .entry(region_of(section, &regions))
+            .or_default()
+            .push(section);
+    }
+    for column in placed.values() {
+        check_order(column, text).unwrap();
+    }
+    // Without regions the same page reads as out of order.
+    let all: Vec<&Value> = sections.iter().collect();
+    assert!(check_order(&all, text).is_err());
+    // A region still keeps its own order.
+    let swapped = "SkillsMarkerStudyMarkerWorkMarker";
+    let main: Vec<&Value> = vec![&sections[0], &sections[2]];
+    assert!(check_order(&main, swapped).is_err());
+}

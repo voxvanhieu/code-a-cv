@@ -54,17 +54,30 @@ pub struct SharedThemeArtifact {
 pub fn test_shared_theme(
     options: &RenderOptions,
 ) -> Result<Vec<SharedThemeArtifact>, SharedThemeError> {
+    // A theme that places sections in regions (a sidebar, say) is held to
+    // source order within each region, not across the page.
+    let regions = crate::theme::find_theme(options)
+        .ok()
+        .and_then(|theme| theme.manifest)
+        .map(|manifest| manifest.layout.regions)
+        .unwrap_or_default();
     let mut artifacts = Vec::new();
     for &(name, source) in FIXTURES {
         let cv: CvDocument = serde_json::from_str(source).expect("valid bundled shared fixture");
-        check_fixture(name, &cv, options, &mut artifacts)?;
+        check_fixture(name, &cv, options, &regions, &mut artifacts)?;
     }
     let cv = serde_json::from_str(FIXTURES.last().expect("long fixture").1).expect("valid fixture");
     let mut continuation = options.clone();
     continuation.settings.pagination = Some(crate::PaginationSettings {
         allow_entry_page_break: Some(true),
     });
-    check_fixture("long-breakable", &cv, &continuation, &mut artifacts)?;
+    check_fixture(
+        "long-breakable",
+        &cv,
+        &continuation,
+        &regions,
+        &mut artifacts,
+    )?;
     let cv = serde_json::from_str(FIXTURES[1].1).expect("valid complete fixture");
     let mut overrides = options.clone();
     let settings: crate::Settings = serde_json::from_value(serde_json::json!({
@@ -78,7 +91,7 @@ pub fn test_shared_theme(
         theme: options.settings.theme.clone(),
         ..settings
     };
-    check_fixture("settings", &cv, &overrides, &mut artifacts)?;
+    check_fixture("settings", &cv, &overrides, &regions, &mut artifacts)?;
     Ok(artifacts)
 }
 
@@ -86,6 +99,7 @@ fn check_fixture(
     name: &str,
     cv: &CvDocument,
     options: &RenderOptions,
+    regions: &BTreeMap<String, Vec<String>>,
     artifacts: &mut Vec<SharedThemeArtifact>,
 ) -> Result<(), SharedThemeError> {
     let result = (|| -> Result<RenderedPdf, String> {
@@ -98,7 +112,7 @@ fn check_fixture(
         }
         let view: Value = serde_json::from_slice(&render_view(cv).map_err(|e| e.to_string())?)
             .expect("serialized view");
-        check_content(&view, &text, &links)?;
+        check_content(&view, &text, &links, regions)?;
         Ok(pdf)
     })();
     let pdf = result.map_err(|message| SharedThemeError {
@@ -209,7 +223,12 @@ fn visible_strings_at(
     }
 }
 
-fn check_content(view: &Value, text: &str, actual_links: &BTreeSet<String>) -> Result<(), String> {
+fn check_content(
+    view: &Value,
+    text: &str,
+    actual_links: &BTreeSet<String>,
+    regions: &BTreeMap<String, Vec<String>>,
+) -> Result<(), String> {
     let text = normalize(text);
     let mut markers = BTreeMap::new();
     let mut links = BTreeSet::new();
@@ -265,8 +284,39 @@ fn check_content(view: &Value, text: &str, actual_links: &BTreeSet<String>) -> R
             return Err(format!("missing or duplicated visible value `{value}`"));
         }
     }
-    let mut offset = 0;
+    let mut placed = BTreeMap::<&str, Vec<&Value>>::new();
     for section in view["sections"].as_array().expect("sections") {
+        placed
+            .entry(region_of(section, regions))
+            .or_default()
+            .push(section);
+    }
+    for sections in placed.values() {
+        check_order(sections, &text)?;
+    }
+    Ok(())
+}
+
+/// The region a section lands in: the region naming its id or kind, else
+/// the one holding `*`, else the rest of the page.
+fn region_of<'a>(section: &Value, regions: &'a BTreeMap<String, Vec<String>>) -> &'a str {
+    let id = section["id"].as_str().unwrap_or_default();
+    let kind = section["kind"].as_str().unwrap_or_default();
+    let named = |wanted: &dyn Fn(&str) -> bool| {
+        regions
+            .iter()
+            .find(|(_, placed)| placed.iter().any(|item| wanted(item)))
+            .map(|(region, _)| region.as_str())
+    };
+    named(&|item| item == id || item == kind)
+        .or_else(|| named(&|item| item == "*"))
+        .unwrap_or("")
+}
+
+/// Sections, and the entries in each, appear in source order.
+fn check_order(sections: &[&Value], text: &str) -> Result<(), String> {
+    let mut offset = 0;
+    for section in sections {
         let title = normalize(section["title"].as_str().expect("title"));
         let marker = title
             .split_once(|c: char| !c.is_ascii_alphanumeric())
