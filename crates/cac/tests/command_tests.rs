@@ -716,7 +716,7 @@ fn settings_beside_the_cv_are_named_as_from_before_0_5() {
             .assert()
             .code(1)
             .stderr(predicates::str::contains(
-                "`settings.json` is from before 0.5: settings now live in `.cac/settings.json`",
+                "`settings.json` is from before 0.4: settings now live in `.cac/settings.json`",
             ));
     }
     assert!(!directory.path().join(".cac").exists());

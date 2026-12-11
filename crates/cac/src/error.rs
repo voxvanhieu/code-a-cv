@@ -40,7 +40,7 @@ pub enum Error {
     #[error("{0} already exists; use --force to replace it")]
     Exists(PathBuf),
     #[error(
-        "`{}` is from before 0.5: settings now live in `.cac/settings.json`; move it there (`mkdir -p .cac && mv settings.json .cac/`) and set its \"$schema\" to \"settings.schema.json\"",
+        "`{}` is from before 0.4: settings now live in `.cac/settings.json`; move it there (`mkdir -p .cac && mv settings.json .cac/`) and set its \"$schema\" to \"settings.schema.json\"",
         .0.display()
     )]
     LegacySettings(PathBuf),

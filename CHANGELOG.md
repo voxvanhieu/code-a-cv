@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-### CV projects (0.5)
+### CV projects
 
 - Settings move to `.cac/settings.json`. Every command finds the project by walking up to the nearest folder with `.cac/settings.json`, so `cac build` works from any sub-folder. A `settings.json` beside the CV stops the command with a message saying where to move it; there is no migration command.
 - `cac new [DIR]` starts a project with a short starter CV (`init` remains an alias). `-o/--output` on `init` is gone: the CV is `cv.<format>` in the project folder.
@@ -27,7 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Run Homebrew tap formula validation on macOS 26 so Rust build dependencies have supported bottles.
 - Use version-only GitHub release titles and verify the generated title in CI.
 
-- See the [0.4 migration guide](docs/migration-0.4.md) for upgrading through the parser, style sheet, and layout changes below.
+- See the [0.4 migration guide](docs/migration-0.4.md) for upgrading through the project layout, component, parser, style sheet, and layout changes below.
 
 ### Markdown
 

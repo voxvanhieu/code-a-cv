@@ -34,7 +34,7 @@ part: the settings, the CV, every variant, and the theme. Lines start with
 with `PASS` or `FAIL` and exits non-zero on `FAIL`.
 
 ```text
-ok    cac 0.5.0
+ok    cac 0.4.0
 ok    settings: .cac/settings.json
 ok    CV: cv.md, 4 sections
 ok    variants: backend, backend/senior

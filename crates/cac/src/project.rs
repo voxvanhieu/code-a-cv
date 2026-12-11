@@ -17,7 +17,7 @@ pub const SETTINGS: &str = ".cac/settings.json";
 pub const OUTPUT_DIR: &str = "dist";
 /// The CV a project builds when settings name no other.
 pub const DEFAULT_CV: &str = "cv.md";
-/// Where settings lived before 0.5.
+/// Where settings lived before 0.4.
 const LEGACY_SETTINGS: &str = "settings.json";
 
 pub struct Project {
@@ -157,7 +157,7 @@ fn tidy(path: &Path) -> PathBuf {
     }
 }
 
-/// Settings beside the CV are from before 0.5. They are not read silently:
+/// Settings beside the CV are from before 0.4. They are not read silently:
 /// the user moves the file once, and every command then finds it.
 fn reject_legacy_settings(start: &Path) -> Result<()> {
     let legacy = start.join(LEGACY_SETTINGS);

@@ -1,10 +1,38 @@
 # Migrating from 0.3 to 0.4
 
-Version 0.4 rebuilds the Markdown grammar, resolves styling in Rust, and
+Version 0.4 turns a CV into a project folder, names section components
+explicitly, rebuilds the Markdown grammar, resolves styling in Rust, and
 retires the legacy theme wiring. Almost everything keeps working unchanged —
 legacy settings and 0.3 themes render through compatibility layers for one
 release — and the sections below list what to check and what changed
 behavior to expect.
+
+## CV projects
+
+These changes need a one-time edit; there is no migration command.
+
+- **Move the settings.** `settings.json` beside the CV moves to
+  `.cac/settings.json`, with `"$schema": "settings.schema.json"`
+  (`mkdir -p .cac && mv settings.json .cac/`). cac stops with that
+  message until it moves. Every command then finds the project from any
+  sub-folder.
+- **Output goes to `dist/`** instead of `offering/`.
+- **`cac new DIR`** starts a project; `init` stays as an alias, and its
+  `-o/--output` option is gone.
+- **Section titles no longer decide a section's kind.** A section names
+  its component at the end of its heading, like `## Work {.experience}`.
+  Without one, the section's id decides, so `## Experience` and
+  `## Skills` still work, but `## Work Experience`, `## Employment` or
+  `## Technical Skills` become `custom` sections until they say
+  `{.experience}` or `{.skills}`. `Kind:` lines still work.
+- **Theme authors write `theme.toml`.** `cac theme test` generates
+  `theme.json` from it for registry installs; don't edit `theme.json`
+  yourself.
+
+New and optional: section files and variant folders
+([CV folders and variants](authoring/cv-folders.md)), `cac split`,
+`cac dev`, `cac doctor`, `cac get`, `cac set`, `cac theme use` and
+`cac variants`.
 
 ## Markdown documents
 

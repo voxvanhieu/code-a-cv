@@ -60,7 +60,7 @@ cac set naming --unset
 completion and validation. Use that schema to explore supported settings.
 Pass `--settings path/to/.cac/settings.json` to select a settings file explicitly.
 
-A `settings.json` beside the CV is from before 0.5. cac stops with a message
+A `settings.json` beside the CV is from before 0.4. cac stops with a message
 instead of reading it; move it to `.cac/settings.json` and set its `"$schema"` to
 `"settings.schema.json"`.
 See [using themes](themes.md) for theme selection and the
