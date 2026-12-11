@@ -15,5 +15,11 @@
       "min_cac": "0.4.0"
     }
   ],
-  "forms": []
+  "forms": [
+    {
+      "name": "rirekisho",
+      "description": "A JIS-style 履歴書 form: fixed grid, 和暦 era dates, photo cell, CJK font bundled",
+      "min_cac": "0.4.0"
+    }
+  ]
 }
