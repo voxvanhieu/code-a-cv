@@ -7,9 +7,8 @@ Website: https://example.com/
 
 Software engineer with platform and frontend experience. This file carries tagged sections; build the variant a posting asks for instead of keeping three separate CVs in sync.
 
-## Platform
+## Platform {.experience}
 
-Kind: experience
 Tags: backend
 
 ### Senior Platform Engineer, Analytical Engines Ltd
@@ -29,9 +28,8 @@ Tags: backend, leadership
 
 - Improved test coverage from 72% to 91% across 6 services
 
-## Web
+## Web {.experience}
 
-Kind: experience
 Tags: frontend
 
 ### Frontend Engineer, Analytical Engines Ltd
