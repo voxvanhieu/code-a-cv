@@ -333,10 +333,15 @@ pub fn settings_schema() -> serde_json::Value {
             "typography": { "$ref": "#/$defs/typography" },
             "style": {
                 "description": "The style sheet: modern groups (page, fonts, colors, text, header, headings, spacing, lists, links, entry, locale) shared with theme.toml, plus the deprecated 0.3 leaves.",
-                "allOf": [{ "$ref": "https://raw.githubusercontent.com/voxvanhieu/code-a-cv/main/schema/style.schema.json" }]
+                "allOf": [{ "$ref": "https://raw.githubusercontent.com/voxvanhieu/code-a-cv/main/crates/cac-render/schema/style.schema.json" }]
             },
             "spacing": { "$ref": "#/$defs/spacing" },
-            "pagination": { "$ref": "#/$defs/pagination" }
+            "pagination": { "$ref": "#/$defs/pagination" },
+            "document_date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "description": "The date Typst's today() returns, as YYYY-MM-DD, for reproducible builds."
+            }
         },
         "$defs": {
             "positiveLength": {
