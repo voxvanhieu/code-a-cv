@@ -782,7 +782,7 @@ fn a_hex_heading_color_in_settings_renders_with_every_embedded_theme() {
 #[test]
 fn theme_errors_name_the_theme_file_and_line() {
     let directory = tempdir().unwrap();
-    let theme = directory.path().join("themes/broken");
+    let theme = directory.path().join("themes").join("broken");
     fs::create_dir_all(&theme).unwrap();
     fs::write(
         theme.join("theme.typ"),
