@@ -6,6 +6,7 @@ fn set(values: &[&str]) -> TagSet {
 
 fn entry(tags: &[&str]) -> Entry {
     Entry {
+        id: None,
         kind: EntryKind::Experience(ExperienceEntry {
             role: RichText::literal("Engineer"),
             ..Default::default()
@@ -19,6 +20,7 @@ fn entry(tags: &[&str]) -> Entry {
 
 fn section(id: &str, section_tags: &[&str], entries: Vec<Entry>) -> Section {
     Section {
+        fallback: Vec::new(),
         id: id.into(),
         title: id.into(),
         kind: SectionKind::Experience,
@@ -70,6 +72,7 @@ fn an_untagged_section_is_shared_and_survives_every_variant() {
     // Education carries no tags: it belongs to every variant, not just to
     // the ones its entries name.
     let education = Section {
+        fallback: Vec::new(),
         id: "education".into(),
         title: "Education".into(),
         kind: SectionKind::Education,

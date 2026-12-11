@@ -99,13 +99,18 @@ pub struct Contact {
     pub href: Option<Url>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Section {
     pub id: String,
     pub title: String,
+    /// The component the section uses: `{.experience}` in Markdown.
     #[serde(default)]
     pub kind: SectionKind,
+    /// Components to try, in order, when the theme does not render `kind`:
+    /// the rest of `{.metrics .custom}`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fallback: Vec<SectionKind>,
     #[serde(default)]
     pub entries: Vec<Entry>,
     #[serde(default, skip_serializing_if = "TagSet::is_empty")]
@@ -175,6 +180,9 @@ impl<'de> Deserialize<'de> for SectionKind {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Entry {
+    /// The entry's name for variants to target: `{#acme}` in Markdown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     #[serde(flatten)]
     pub kind: EntryKind,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -191,7 +199,8 @@ pub struct Entry {
 
 impl PartialEq for Entry {
     fn eq(&self, other: &Self) -> bool {
-        self.kind == other.kind
+        self.id == other.id
+            && self.kind == other.kind
             && self.content == other.content
             && self.fields == other.fields
             && self.tags == other.tags
@@ -554,6 +563,7 @@ impl CvDocument {
             .cloned()
             .collect();
         (!entries.is_empty()).then_some(Section {
+            fallback: Vec::new(),
             entries,
             ..section.clone()
         })

@@ -173,6 +173,7 @@ fn metadata_field(line: &str) -> Option<(&str, &str)> {
 #[derive(Default)]
 struct EntryBuilder {
     heading: String,
+    id: Option<String>,
     line: usize,
     kind: Option<String>,
     organization: Option<(String, usize)>,
@@ -475,6 +476,7 @@ impl EntryBuilder {
             }
         })?;
         Ok(Entry {
+            id: self.id.take(),
             kind,
             content: body,
             fields: std::mem::take(&mut self.fields),
@@ -577,6 +579,8 @@ pub(super) fn map(blocks: Vec<Block>, info: &mut MapInfo) -> Result<Mapped, Pars
     let mut annotation_allowed = false;
     let mut section_ids: Vec<Option<usize>> = Vec::new();
     let mut annotation_kinds: Vec<bool> = Vec::new();
+    // Sections whose `Kind:` line named the component.
+    let mut field_kinds: Vec<bool> = Vec::new();
 
     for block in blocks {
         let line = block.line;
@@ -619,16 +623,35 @@ pub(super) fn map(blocks: Vec<Block>, info: &mut MapInfo) -> Result<Mapped, Pars
                     if let Some(previous) = section.take() {
                         sections.push(previous);
                     }
-                    let title = super::heading(&text, line)?;
+                    let (title_text, attributes) = super::split_heading_attributes(&text, line)?;
+                    let attributes = attributes.unwrap_or_default();
+                    if !attributes.classes.is_empty() || attributes.id.is_some() {
+                        info.sugar = true;
+                    }
+                    let title = super::heading(&title_text, line)?;
+                    let mut components = attributes
+                        .classes
+                        .iter()
+                        .map(|name| super::component_kind(name));
+                    let kind = components.next();
+                    let id = attributes.id.clone().unwrap_or_else(|| slugify(&title));
                     section = Some(Section {
-                        id: slugify(&title),
-                        kind: super::section_kind(&title),
+                        fallback: components.collect(),
+                        // Without a component the id decides; an `Id:` line
+                        // below re-decides it.
+                        kind: kind
+                            .clone()
+                            .unwrap_or_else(|| super::default_section_kind(&id)),
+                        id,
                         title,
                         entries: Vec::new(),
                         tags: TagSet::new(),
                     });
-                    section_ids.push(None);
-                    annotation_kinds.push(false);
+                    section_ids.push(attributes.id.is_some().then_some(line));
+                    // `{.component}` names the kind as firmly as `Kind:`, so a
+                    // later `Kind:` line is a duplicate.
+                    annotation_kinds.push(kind.is_some());
+                    field_kinds.push(false);
                     last_direct_entry = None;
                     annotation_allowed = true;
                 }
@@ -647,8 +670,17 @@ pub(super) fn map(blocks: Vec<Block>, info: &mut MapInfo) -> Result<Mapped, Pars
                         &mut direct_kind,
                     )?;
                     last_direct_entry = None;
+                    let (heading, attributes) = super::split_heading_attributes(&text, line)?;
+                    let attributes = attributes.unwrap_or_default();
+                    if !attributes.classes.is_empty() {
+                        return markdown_error(
+                            line,
+                            "an entry heading takes only {#id}; set the entry type with a Kind: line",
+                        );
+                    }
                     entry = Some(EntryBuilder {
-                        heading: text,
+                        heading,
+                        id: attributes.id,
                         line,
                         ..Default::default()
                     });
@@ -747,6 +779,7 @@ pub(super) fn map(blocks: Vec<Block>, info: &mut MapInfo) -> Result<Mapped, Pars
                                         );
                                     }
                                     applied.push("kind");
+                                    *field_kinds.last_mut().expect("section pushed") = true;
                                     active.kind =
                                         serde_json::from_value(Value::String(field.value))
                                             .map_err(|error| ParseError::Markdown {
@@ -763,6 +796,11 @@ pub(super) fn map(blocks: Vec<Block>, info: &mut MapInfo) -> Result<Mapped, Pars
                                     }
                                     applied.push("id");
                                     active.id = super::heading(&field.value, field.line)?;
+                                    if !annotation_kinds.last().copied().unwrap_or(false)
+                                        && !field_kinds.last().copied().unwrap_or(false)
+                                    {
+                                        active.kind = super::default_section_kind(&active.id);
+                                    }
                                     *section_ids.last_mut().expect("section pushed") =
                                         Some(field.line);
                                 }
@@ -1148,6 +1186,7 @@ fn flush_direct(
         vec![EntryKind::Prose(TextEntry { body: value })]
     };
     active.entries.extend(entries.into_iter().map(|kind| Entry {
+        id: None,
         kind,
         content: None,
         fields: FieldMap::new(),
@@ -1221,6 +1260,12 @@ fn apply_comment(
         *annotation_allowed = false;
         let active = section.as_mut().expect("annotation follows a section");
         parse_section_annotation(raw, line, active)?;
+        // The annotation directly follows the heading, so only
+        // `{.component}` can have named the kind already.
+        let names_kind = raw.split_whitespace().any(|part| part.starts_with("kind="));
+        if !names_kind && !annotation_kinds.last().copied().unwrap_or(false) {
+            active.kind = super::default_section_kind(&active.id);
+        }
         if raw.split_whitespace().any(|part| part.starts_with("id="))
             && let Some(slot) = section_ids.last_mut()
         {

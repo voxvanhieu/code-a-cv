@@ -139,6 +139,7 @@ pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
         .filter(|language| !language.language.is_empty())
         .map(|language| -> Result<Entry, ParseError> {
             Ok(Entry {
+                id: None,
                 kind: EntryKind::Language(cac_core::LanguageEntry {
                     name: RichText::literal(&language.language),
                     proficiency: language.fluency.as_deref().map(|level| {
@@ -155,6 +156,7 @@ pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
         .collect::<Result<Vec<_>, _>>()?;
     if !language_entries.is_empty() {
         sections.push(Section {
+            fallback: Vec::new(),
             id: "languages".into(),
             title: "Languages".into(),
             kind: SectionKind::Custom,
@@ -172,6 +174,7 @@ pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
                 .clone()
                 .unwrap_or_else(|| format!("Reference {}", index + 1));
             Ok(Entry {
+                id: None,
                 kind: EntryKind::Reference(cac_core::ReferenceEntry {
                     name: RichText::literal(&name),
                     organization: None,
@@ -189,6 +192,7 @@ pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
         .collect::<Result<Vec<_>, _>>()?;
     if !reference_entries.is_empty() {
         sections.push(Section {
+            fallback: Vec::new(),
             id: "references".into(),
             title: "References".into(),
             kind: SectionKind::Custom,
@@ -198,6 +202,7 @@ pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
     }
     if !resume.work.is_empty() {
         sections.push(Section {
+            fallback: Vec::new(),
             id: "experience".into(),
             title: "Experience".into(),
             kind: SectionKind::Experience,
@@ -207,6 +212,7 @@ pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
                 .into_iter()
                 .map(|value| -> Result<Entry, ParseError> {
                     Ok(Entry {
+                        id: None,
                         kind: EntryKind::Experience(ExperienceEntry {
                             role: RichText::literal(&value.position),
                             organization: RichText::literal(&value.name),
@@ -230,6 +236,7 @@ pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
     }
     if !resume.education.is_empty() {
         sections.push(Section {
+            fallback: Vec::new(),
             id: "education".into(),
             title: "Education".into(),
             kind: SectionKind::Education,
@@ -244,6 +251,7 @@ pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
                         .collect::<Vec<_>>()
                         .join(" in ");
                     Ok(Entry {
+                        id: None,
                         kind: EntryKind::Education(EducationEntry {
                             qualification: RichText::literal(&qualification),
                             institution: RichText::literal(&value.institution),
@@ -267,6 +275,7 @@ pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
     }
     if !resume.skills.is_empty() {
         sections.push(Section {
+            fallback: Vec::new(),
             id: "skills".into(),
             title: "Skills".into(),
             kind: SectionKind::Skills,
@@ -275,6 +284,7 @@ pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
                 .skills
                 .into_iter()
                 .map(|value| Entry {
+                    id: None,
                     kind: EntryKind::SkillGroup(SkillGroupEntry {
                         name: RichText::literal(&value.name),
                         skills: value

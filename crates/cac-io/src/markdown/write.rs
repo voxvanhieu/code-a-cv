@@ -113,18 +113,40 @@ pub fn to_markdown_with_style(cv: &CvDocument, style: MarkdownStyle) -> String {
         }
     }
     for section in &cv.sections {
-        let _ = write!(
-            output,
-            "\n{}",
-            heading_line(2, &escape_markdown(&section.title))
-        );
+        let id_is_default = section.id == super::slugify(&section.title);
+        let kind_is_default = super::default_section_kind(&section.id) == section.kind;
+        // Compact writes `{.component #id}` on the heading; explicit writes
+        // `Kind:`/`Id:` lines. Fallback components only fit the attributes,
+        // and an id the attributes cannot spell needs the `Id:` line.
+        let attributes = (compact || !section.fallback.is_empty())
+            && super::valid_name(&section.id)
+            && std::iter::once(&section.kind)
+                .chain(&section.fallback)
+                .all(|kind| super::valid_name(super::component_name(kind)));
+        let mut heading = escape_markdown(&section.title);
         let mut section_fields = String::new();
-        if !compact || super::section_kind(&section.title) != section.kind {
-            let _ = writeln!(section_fields, "Kind: {}", section.kind.as_str());
+        if attributes {
+            let mut parts = Vec::new();
+            if !kind_is_default || !section.fallback.is_empty() {
+                for kind in std::iter::once(&section.kind).chain(&section.fallback) {
+                    parts.push(format!(".{}", super::component_name(kind)));
+                }
+            }
+            if !id_is_default {
+                parts.push(format!("#{}", section.id));
+            }
+            if !parts.is_empty() {
+                let _ = write!(heading, " {{{}}}", parts.join(" "));
+            }
+        } else {
+            if !compact || !kind_is_default {
+                let _ = writeln!(section_fields, "Kind: {}", section.kind.as_str());
+            }
+            if !compact || !id_is_default {
+                let _ = writeln!(section_fields, "Id: {}", escape_markdown(&section.id));
+            }
         }
-        if !compact || section.id != super::slugify(&section.title) {
-            let _ = writeln!(section_fields, "Id: {}", escape_markdown(&section.id));
-        }
+        let _ = write!(output, "\n{}", heading_line(2, &heading));
         write_tag_field(&section.tags, &mut section_fields);
         if !section_fields.is_empty() {
             output.push('\n');
@@ -214,7 +236,10 @@ fn write_entry(entry: &cac_core::Entry, compact: bool, output: &mut String) {
             sugared_secondary = true;
         }
     }
-    let heading_text = heading;
+    let mut heading_text = heading;
+    if let Some(id) = &entry.id {
+        let _ = write!(heading_text, " {{#{id}}}");
+    }
     let _ = write!(output, "\n{}", heading_line(3, &heading_text));
     if !compact || !sugared_kind_implied(&kind) {
         block.push_str(&format!("Kind: {kind}\n"));

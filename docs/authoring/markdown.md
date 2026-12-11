@@ -46,9 +46,11 @@ become open fields with an advisory, never errors.
 
 ### Rule S — sections
 
-A level-two heading starts a section. Its title is the display title. A field
-block after it may set `Kind` (open section kind, default from the title per
-the built-in table), `Id`, and `Tags`. Sections run to the next level-two
+A level-two heading starts a section. Its title is the display title. Attributes at the
+end of the heading, `{.component #id}`, or a field block after it may set the
+component (`Kind`) and `Id`; the block may also set `Tags`. Without a component,
+the section uses the native component its id names, or `custom`; the title never
+decides. A level-three heading may end in `{#id}` to name the entry. Sections run to the next level-two
 heading or the end of file.
 
 ### Rule E — entries
@@ -144,7 +146,7 @@ rules F and G — not a separate mode:
 | `### Role, Organization` | heading sugar filling the subtitle |
 | bare `Jan 2023–Present` line | the entry's period |
 | `a · b · c · d` contact line | Email/Phone/Location/Website fields |
-| section title `Experience` | `Kind: experience` by the built-in table |
+| `## Work {.experience #work}` | `Kind: experience` and `Id: work` lines |
 
 `cac fmt` converts between spellings: `--style explicit` writes every field
 (diff-friendly, lossless); `--style compact` uses sugar where unambiguous.

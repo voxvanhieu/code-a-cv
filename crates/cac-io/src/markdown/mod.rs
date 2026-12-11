@@ -95,21 +95,118 @@ fn default_entry_kind(kind: &SectionKind) -> &'static str {
     }
 }
 
-fn section_kind(title: &str) -> SectionKind {
-    match title.to_ascii_lowercase().as_str() {
-        "experience"
-        | "work experience"
-        | "professional experience"
-        | "employment"
-        | "employment history" => SectionKind::Experience,
+/// The native components every theme renders, by the name a CV uses for
+/// them in `{.component}` or as a section id.
+pub const NATIVE_COMPONENTS: [&str; 8] = [
+    "experience",
+    "education",
+    "projects",
+    "publications",
+    "skills",
+    "languages",
+    "references",
+    "custom",
+];
+
+/// The model kind for a component name: a native component, or a theme's
+/// own component carried by name.
+pub fn component_kind(name: &str) -> SectionKind {
+    match name {
+        "experience" => SectionKind::Experience,
         "education" => SectionKind::Education,
-        "project" | "projects" => SectionKind::Projects,
-        "publication" | "publications" => SectionKind::Publications,
-        "skill" | "skills" | "technical skills" => SectionKind::Skills,
-        "language" | "languages" => SectionKind::Named("language".into()),
-        "reference" | "references" => SectionKind::Named("reference".into()),
-        _ => SectionKind::Custom,
+        "projects" => SectionKind::Projects,
+        "publications" => SectionKind::Publications,
+        "skills" => SectionKind::Skills,
+        "languages" => SectionKind::Named("language".into()),
+        "references" => SectionKind::Named("reference".into()),
+        "custom" => SectionKind::Custom,
+        other => SectionKind::Named(other.into()),
     }
+}
+
+/// The component name a kind is written as; the inverse of
+/// [`component_kind`].
+pub fn component_name(kind: &SectionKind) -> &str {
+    match kind {
+        SectionKind::Named(value) if value == "language" => "languages",
+        SectionKind::Named(value) if value == "reference" => "references",
+        other => other.as_str(),
+    }
+}
+
+/// The component a section uses when it names none: the native component
+/// its id names, or `custom`. The title never decides, so a CV reads the
+/// same in any language.
+pub fn default_section_kind(id: &str) -> SectionKind {
+    if NATIVE_COMPONENTS.contains(&id) {
+        component_kind(id)
+    } else {
+        SectionKind::Custom
+    }
+}
+
+/// A component name or id written in heading attributes: lowercase
+/// letters, digits, and inner hyphens.
+pub fn valid_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('-')
+        && !name.ends_with('-')
+        && name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// Pandoc-style attributes at the end of a heading: `{.component #id}`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct HeadingAttributes {
+    pub classes: Vec<String>,
+    pub id: Option<String>,
+}
+
+/// Split `Title {.component #id}` into the title and its attributes. A
+/// trailing brace group is attributes only when it opens with `.` or `#`,
+/// so a title that ends in braces for another reason stays text.
+pub(crate) fn split_heading_attributes(
+    text: &str,
+    line: usize,
+) -> Result<(String, Option<HeadingAttributes>), ParseError> {
+    let trimmed = text.trim_end();
+    let Some(open) = trimmed.strip_suffix('}').and_then(|inner| inner.rfind('{')) else {
+        return Ok((text.to_owned(), None));
+    };
+    let body = &trimmed[open + 1..trimmed.len() - 1];
+    let before = &trimmed[..open];
+    if !body.trim_start().starts_with(['.', '#'])
+        || !(before.is_empty() || before.ends_with(char::is_whitespace))
+    {
+        return Ok((text.to_owned(), None));
+    }
+    let mut attributes = HeadingAttributes::default();
+    for token in body.split_whitespace() {
+        let (marker, name) = token.split_at(1);
+        if !valid_name(name) {
+            return markdown_error(
+                line,
+                &format!(
+                    "invalid heading attribute `{token}`; use lowercase letters, digits and hyphens, like {{.experience #work}}"
+                ),
+            );
+        }
+        match marker {
+            "." => attributes.classes.push(name.to_owned()),
+            "#" if attributes.id.is_none() => attributes.id = Some(name.to_owned()),
+            "#" => return markdown_error(line, "a heading takes one #id"),
+            _ => {
+                return markdown_error(
+                    line,
+                    &format!(
+                        "invalid heading attribute `{token}`; write .component or #id, like {{.experience #work}}"
+                    ),
+                );
+            }
+        }
+    }
+    Ok((before.trim_end().to_owned(), Some(attributes)))
 }
 
 /// What a Markdown parse learned about the source beyond the model, for

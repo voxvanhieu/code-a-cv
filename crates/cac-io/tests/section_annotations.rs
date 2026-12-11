@@ -24,10 +24,16 @@ fn translated_headings_keep_explicit_identity_and_entry_semantics() {
 fn optional_annotation_fields_keep_legacy_defaults() {
     for (annotation, id, kind) in [
         ("", "experience", SectionKind::Experience),
+        // The id, not the English title, picks the component.
         (
             "<!-- cac:section id=career -->",
             "career",
-            SectionKind::Experience,
+            SectionKind::Custom,
+        ),
+        (
+            "<!-- cac:section id=skills -->",
+            "skills",
+            SectionKind::Skills,
         ),
         (
             "<!-- cac:section kind=custom -->",

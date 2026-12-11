@@ -25,6 +25,7 @@ fn entry_field_keys_are_html_escaped() {
         ..Default::default()
     };
     let entry = cac_core::Entry {
+        id: None,
         kind: cac_core::EntryKind::Custom(cac_core::CustomEntry {
             heading: cac_core::RichText::literal("N"),
             period: None,
@@ -37,6 +38,7 @@ fn entry_field_keys_are_html_escaped() {
         origin: cac_core::Origin::default(),
     };
     let section = cac_core::Section {
+        fallback: Vec::new(),
         id: "s".into(),
         title: "S".into(),
         kind: cac_core::SectionKind::Custom,
