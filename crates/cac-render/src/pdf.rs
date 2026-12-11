@@ -253,6 +253,14 @@ pub(crate) fn render_pdf_document(
     ))
 }
 
+/// The text the rendered PDF prints, one text run per line, for tests
+/// that compare what the PDF shows with what the HTML shows.
+#[doc(hidden)]
+pub fn test_pdf_text(cv: &CvDocument, options: &RenderOptions) -> Result<String, RenderError> {
+    let (_, document) = render_pdf_document(cv, options)?;
+    Ok(crate::diagnostics::page_text(document.pages()))
+}
+
 pub fn render_pdf_and_preview_with_options(
     cv: &CvDocument,
     options: &RenderOptions,

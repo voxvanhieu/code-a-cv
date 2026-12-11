@@ -45,3 +45,25 @@ pub fn overflow_pages(pages: &[typst_layout::Page]) -> Vec<usize> {
         .map(|(index, _)| index + 1)
         .collect()
 }
+
+/// The plain text a document's pages print, one text run per line, in
+/// frame order. Tests read it to check what the PDF actually shows.
+pub fn page_text(pages: &[typst_layout::Page]) -> String {
+    fn walk(frame: &Frame, text: &mut String) {
+        for (_, item) in frame.items() {
+            match item {
+                FrameItem::Group(group) => walk(&group.frame, text),
+                FrameItem::Text(run) => {
+                    text.push_str(&run.text);
+                    text.push('\n');
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut text = String::new();
+    for page in pages {
+        walk(&page.frame, &mut text);
+    }
+    text
+}
