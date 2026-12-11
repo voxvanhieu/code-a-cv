@@ -16,7 +16,11 @@ pub(super) fn run() -> Result<()> {
     let options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated)
         .last_modified_time(zip::DateTime::default())
-        .unix_permissions(0o644);
+        .unix_permissions(0o644)
+        // zip 9 records Windows-built entries as DOS, which reads back as
+        // 0o664 and changes the archive bytes; pin Unix so a pack is
+        // byte-identical on every host.
+        .system(zip::System::Unix);
     let mut paths = manifest
         .files
         .iter()
