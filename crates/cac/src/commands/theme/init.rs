@@ -26,6 +26,11 @@ pub(super) struct Args {
         help = "Set the optional HTTP or HTTPS author URL"
     )]
     author_url: Option<String>,
+    #[arg(
+        long,
+        help = "Never prompt; fail when the theme name or author is missing"
+    )]
+    no_input: bool,
 }
 
 pub(super) fn run(args: Args) -> Result<()> {
@@ -38,11 +43,30 @@ pub(super) fn run(args: Args) -> Result<()> {
     if let Some(url) = &args.author_url {
         parse_url(url).map_err(Error::ThemeProject)?;
     }
+    if args.no_input {
+        let missing: Vec<&str> = [
+            (args.name.is_none(), "THEME_NAME"),
+            (args.author.is_none(), "--author"),
+        ]
+        .into_iter()
+        .filter_map(|(missing, name)| missing.then_some(name))
+        .collect();
+        if !missing.is_empty() {
+            return Err(Error::ThemeProject(format!(
+                "--no-input needs {} on the command line",
+                missing.join(" and ")
+            )));
+        }
+    }
     let stdin = io::stdin();
     let mut input = stdin.lock();
     let name = value(args.name, "Theme name", &mut input, validate_name)?;
     let author = value(args.author, "Author", &mut input, validate_author)?;
-    let author_url = optional_url(args.author_url, &mut input)?;
+    let author_url = if args.no_input && args.author_url.is_none() {
+        None
+    } else {
+        optional_url(args.author_url, &mut input)?
+    };
     scaffold(&name, &author, author_url)
 }
 

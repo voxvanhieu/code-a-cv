@@ -118,6 +118,41 @@ fn theme_init_creates_a_development_project_from_arguments() {
 }
 
 #[test]
+fn theme_init_with_no_input_never_prompts() {
+    let directory = tempdir().unwrap();
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .args(["theme", "init", "--no-input", "--author", "Ada"])
+        .write_stdin("portfolio\n")
+        .assert()
+        .code(1)
+        .stderr("error: theme project error: --no-input needs THEME_NAME on the command line\n");
+    assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 0);
+
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .args([
+            "theme",
+            "init",
+            "portfolio",
+            "--author",
+            "Ada",
+            "--no-input",
+        ])
+        .assert()
+        .success()
+        .stderr(predicates::str::contains("Author URL").not());
+    assert!(
+        directory
+            .path()
+            .join(".cac/themes/portfolio/theme.json")
+            .exists()
+    );
+}
+
+#[test]
 fn theme_init_prompts_and_retries_without_leaving_partial_files() {
     let directory = tempdir().unwrap();
     Command::cargo_bin("cac")

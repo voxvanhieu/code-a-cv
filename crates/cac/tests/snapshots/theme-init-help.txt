@@ -8,4 +8,5 @@ Arguments:
 Options:
       --author <AUTHOR>   Set the theme author
       --author-url <URL>  Set the optional HTTP or HTTPS author URL
+      --no-input          Never prompt; fail when the theme name or author is missing
   -h, --help              Print help

@@ -15,7 +15,9 @@ mkdir my-cv && cd my-cv
 cac theme init
 ```
 
-Answer the prompts (theme name, your name, email). You now have:
+Answer the prompts (theme name, your name, email). In a script or CI job, pass
+everything up front and add `--no-input` so the command never waits for an
+answer: `cac theme init my-theme --author "Ada" --no-input`. You now have:
 
 ```
 .cac/
