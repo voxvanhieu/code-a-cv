@@ -91,7 +91,10 @@ pub fn run(_args: Args) -> Result<()> {
     };
     if cv.is_some() && main.extension().is_some_and(|extension| extension == "md") {
         let folder = CvFolder::new(&main);
-        let variants = folder.variants()?;
+        let variants = folder.variants().unwrap_or_else(|error| {
+            report.fail(&format!("variants: {error}"));
+            Vec::new()
+        });
         let mut good = Vec::new();
         for variant in &variants {
             match folder.load_with_notes(Some(&variant.name)) {
