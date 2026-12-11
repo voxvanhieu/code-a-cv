@@ -237,3 +237,84 @@ fn resolve<'a>(
     }
     None
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn keys(key: &str) -> Vec<String> {
+        parts(key).unwrap()
+    }
+
+    #[test]
+    fn keys_are_dotted_and_have_no_empty_parts() {
+        assert_eq!(keys("page.margins.top"), ["page", "margins", "top"]);
+        for bad in ["", ".", "page.", ".page", "page..paper", "page. .paper"] {
+            assert!(parts(bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn values_are_json_when_they_read_as_json() {
+        assert_eq!(typed_value("true"), json!(true));
+        assert_eq!(typed_value("10"), json!(10));
+        assert_eq!(typed_value("\"10\""), json!("10"));
+        assert_eq!(typed_value("[\"a\"]"), json!(["a"]));
+        assert_eq!(typed_value("us-letter"), json!("us-letter"));
+        assert_eq!(typed_value("10pt"), json!("10pt"));
+    }
+
+    #[test]
+    fn insert_makes_the_objects_on_its_way() {
+        let mut settings = json!({"theme": "classic", "page": "not an object"});
+        insert(&mut settings, &keys("page.margins.top"), json!("1cm"));
+        insert(&mut settings, &keys("naming"), json!("cv"));
+        assert_eq!(
+            settings,
+            json!({"theme": "classic", "page": {"margins": {"top": "1cm"}}, "naming": "cv"})
+        );
+    }
+
+    #[test]
+    fn unset_removes_the_key_and_the_objects_it_empties() {
+        let mut settings =
+            json!({"theme": "classic", "page": {"margins": {"top": "1cm"}, "paper": "a4"}});
+        unset(&mut settings, &keys("page.margins.top"));
+        assert_eq!(
+            settings,
+            json!({"theme": "classic", "page": {"paper": "a4"}})
+        );
+        unset(&mut settings, &keys("page.paper"));
+        assert_eq!(settings, json!({"theme": "classic"}));
+        unset(&mut settings, &keys("not.there"));
+        assert_eq!(settings, json!({"theme": "classic"}));
+    }
+
+    #[test]
+    fn settings_keys_follow_the_schema() {
+        for known in [
+            "theme",
+            "root",
+            "naming",
+            "document_date",
+            "page",
+            "page.paper",
+            "page.margins.top",
+            "typography.font_size",
+            "style",
+            "style.colors.accent",
+        ] {
+            assert!(is_setting(&keys(known)), "{known}");
+        }
+        for unknown in [
+            "thme",
+            "page.papr",
+            "page.paper.size",
+            "theme.name",
+            "style.colrs",
+        ] {
+            assert!(!is_setting(&keys(unknown)), "{unknown}");
+        }
+    }
+}

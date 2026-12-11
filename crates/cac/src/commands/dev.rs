@@ -140,3 +140,86 @@ fn walk(dir: &Path, skip: &[PathBuf], files: &mut Snapshot) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stamp(seconds: u64, size: u64) -> (Option<SystemTime>, u64) {
+        (
+            Some(SystemTime::UNIX_EPOCH + Duration::from_secs(seconds)),
+            size,
+        )
+    }
+
+    #[test]
+    fn the_first_change_is_an_edit_an_addition_or_a_removal() {
+        let before: Snapshot = [
+            (PathBuf::from("cv.md"), stamp(1, 10)),
+            (PathBuf::from("skills.md"), stamp(1, 5)),
+        ]
+        .into();
+        let mut edited = before.clone();
+        edited.insert(PathBuf::from("skills.md"), stamp(2, 5));
+        assert_eq!(
+            first_change(&before, &edited),
+            Some(PathBuf::from("skills.md"))
+        );
+        let mut added = before.clone();
+        added.insert(PathBuf::from("talks.md"), stamp(3, 1));
+        assert_eq!(
+            first_change(&before, &added),
+            Some(PathBuf::from("talks.md"))
+        );
+        let mut removed = before.clone();
+        removed.remove(Path::new("cv.md"));
+        assert_eq!(
+            first_change(&before, &removed),
+            Some(PathBuf::from("cv.md"))
+        );
+        assert_eq!(first_change(&before, &before), None);
+    }
+
+    #[test]
+    fn the_watch_skips_output_hidden_folders_and_generated_schemas() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        for path in [
+            "cv.md",
+            "vi/skills.md",
+            ".cac/settings.json",
+            ".cac/settings.schema.json",
+            ".cac/themes/mine/theme.toml",
+            ".git/HEAD",
+            "dist/cv.pdf",
+            "out/cv.html",
+            "target/debug/cac",
+            "node_modules/x/index.js",
+        ] {
+            let mut file = root.to_path_buf();
+            file.extend(path.split('/'));
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, "x").unwrap();
+        }
+        let watched = snapshot(root, &[root.join("dist"), root.join("out")]);
+        let mut names: Vec<String> = watched
+            .keys()
+            .map(|path| {
+                path.strip_prefix(root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/")
+            })
+            .collect();
+        names.sort();
+        assert_eq!(
+            names,
+            [
+                ".cac/settings.json",
+                ".cac/themes/mine/theme.toml",
+                "cv.md",
+                "vi/skills.md"
+            ]
+        );
+    }
+}

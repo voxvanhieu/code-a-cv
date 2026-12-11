@@ -284,3 +284,55 @@ fn valid_variant_tag(tag: &str) -> std::result::Result<(), String> {
         ))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn loaded(stem: &str, variant: Option<&str>) -> folder::Loaded {
+        folder::Loaded {
+            cv: cac_io::parse("# Ada Lovelace\n", cac_io::InputFormat::Markdown).unwrap(),
+            stem: stem.to_owned(),
+            variant: variant.map(str::to_owned),
+            notes: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn tags_normalize_and_sort_so_the_artifact_name_is_stable() {
+        let tags = |list: &[&str]| {
+            variant_tags(&list.iter().map(|tag| (*tag).to_owned()).collect::<Vec<_>>())
+        };
+        assert_eq!(tags(&[]).unwrap(), None);
+        let set = tags(&["Backend", " go_lang ", "backend", ""])
+            .unwrap()
+            .unwrap();
+        assert_eq!(set.into_iter().collect::<Vec<_>>(), ["backend", "go-lang"]);
+        assert!(tags(&["back/end"]).is_err());
+        assert!(tags(&["-backend"]).is_err());
+    }
+
+    #[test]
+    fn artifact_names_add_the_variant_with_dashes() {
+        let cvs = [
+            loaded("cv", None),
+            loaded("cv", Some("backend")),
+            loaded("cv", Some("backend/senior")),
+        ];
+        assert_eq!(
+            artifact_stems(None, &cvs).unwrap(),
+            ["cv", "cv-backend", "cv-backend-senior"]
+        );
+        assert_eq!(
+            artifact_stems(Some("Ada_Lovelace"), &cvs[1..]).unwrap(),
+            ["Ada_Lovelace-backend", "Ada_Lovelace-backend-senior"]
+        );
+        let clash = [loaded("cv", Some("a/b")), loaded("cv", Some("a-b"))];
+        assert!(
+            artifact_stems(None, &clash)
+                .unwrap_err()
+                .to_string()
+                .contains("variants `a/b` and `a-b` would both write `cv-a-b`")
+        );
+    }
+}

@@ -210,3 +210,42 @@ fn front_matter_end(lines: &[&str]) -> usize {
         .find(|(_, line)| matches!(line.trim_end(), "---" | "..."))
         .map_or(0, |(index, _)| index + 1)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn spans(text: &str) -> Vec<(String, usize, usize)> {
+        let lines: Vec<&str> = text.lines().collect();
+        inline_sections(&lines)
+            .into_iter()
+            .map(|section| (section.id, section.start, section.end))
+            .collect()
+    }
+
+    #[test]
+    fn sections_run_to_the_next_heading_or_placeholder_without_trailing_blanks() {
+        let text = "---\ntitle: x\n---\n# Ada\n\n## Skills\n\n- Rust\n\n\n{{talks}}\n## Projects {#work}\n- One\n";
+        assert_eq!(
+            spans(text),
+            [("skills".to_owned(), 5, 8), ("work".to_owned(), 11, 13)]
+        );
+    }
+
+    #[test]
+    fn headings_in_fences_and_front_matter_are_not_sections() {
+        let text = "---\nnote: \"## not a heading\"\n---\n# Ada\n\n## Notes\n\n```\n## Not a section\n```\n";
+        assert_eq!(spans(text), [("notes".to_owned(), 5, 10)]);
+        assert_eq!(front_matter_end(&["---", "a: 1", "..."]), 3);
+        assert_eq!(front_matter_end(&["---", "a: 1"]), 0);
+        assert_eq!(front_matter_end(&["# Ada"]), 0);
+    }
+
+    #[test]
+    fn a_level_one_heading_ends_a_section() {
+        assert_eq!(
+            spans("# Ada\n## Skills\n- Rust\n# Another\n"),
+            [("skills".to_owned(), 1, 3)]
+        );
+    }
+}
