@@ -38,3 +38,25 @@ fn language_levels_and_reference_details_render() {
         "the organization prints once, beside the name"
     );
 }
+
+#[test]
+fn the_headline_renders_under_the_name() {
+    let cv: cac_core::CvDocument = serde_json::from_str(
+        r#"{"profile":{"name":"Ada Lovelace","headline":"Analyst & <engineer>"},"sections":[]}"#,
+    )
+    .unwrap();
+    let html = render_html_for_sheet(&cv, &cac_render::defaults());
+    assert!(
+        html.contains(
+            "</h1><p class=\"headline\" itemprop=\"jobTitle\">Analyst &amp; &lt;engineer&gt;</p>"
+        ),
+        "{html}"
+    );
+    let pdf = cac_render::render_pdf(&cv).unwrap();
+    assert!(pdf.bytes.starts_with(b"%PDF-"));
+
+    let without: cac_core::CvDocument =
+        serde_json::from_str(r#"{"profile":{"name":"Ada"},"sections":[]}"#).unwrap();
+    let html = render_html_for_sheet(&without, &cac_render::defaults());
+    assert!(!html.contains("class=\"headline\""), "no headline, no row");
+}

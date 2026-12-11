@@ -118,8 +118,13 @@
   if contact.href == none { contact.label } else { link(contact.href, contact.label) }
 }).join(separator)
 
+// The name block: the name, the headline when the profile has one, then
+// the contacts.
 #let header(ctx) = align(ctx.styles.header.alignment)[
   #(ctx.components.heading)(ctx, 1, [#ctx.cv.profile.name])
+  #if ctx.cv.profile.at("headline", default: none) != none {
+    block(above: 0pt, below: ctx.styles.body.line_spacing, ctx.cv.profile.headline)
+  }
   #contacts(ctx)
 ]
 
