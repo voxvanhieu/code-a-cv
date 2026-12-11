@@ -2,8 +2,6 @@
 Email: ada@example.com
 Location: London, United Kingdom
 
-<!-- Replace this sample with your own details. Every field is optional. -->
-
 Software engineer focused on reliable developer tools.
 
 ## Experience

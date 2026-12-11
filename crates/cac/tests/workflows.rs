@@ -280,3 +280,20 @@ fn dev_rebuilds_every_variant_when_a_variant_file_changes() {
     assert!(fs::read_to_string(&page).unwrap().contains("Erlang"));
     assert!(!read(root, "dist/cv.html").contains("Erlang"));
 }
+
+#[test]
+fn formatting_a_new_project_keeps_what_it_builds() {
+    let project = new_project();
+    let root = project.path();
+    run(root, &["build", "--format", "pdf,html", "-o", "before"]);
+    assert!(run(root, &["fmt", "cv.md"]).contains("cv.md"));
+    run(root, &["fmt", "cv.md", "--dry-run"]);
+    run(root, &["build", "--format", "pdf,html", "-o", "after"]);
+    for file in ["cv.pdf", "cv.html"] {
+        assert_eq!(
+            fs::read(root.join("before").join(file)).unwrap(),
+            fs::read(root.join("after").join(file)).unwrap(),
+            "{file} changed after cac fmt"
+        );
+    }
+}
