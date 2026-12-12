@@ -89,6 +89,7 @@ for authoring, settings, and output options.
 | Build a version of the CV  | `cac build backend`           | [CV folders and variants](docs/authoring/cv-folders.md)                                  |
 | Convert source formats     | `cac convert cv.md --format json` | [Conversion](docs/authoring/conversion.md)                                               |
 
+Every command and option is listed in the [command-line reference](docs/reference/cli.md).
 See [FieldMark syntax](docs/authoring/fieldmark.md) for headings and optional fields,
 and [example projects](docs/examples/README.md) for complete CVs and rendered results.
 

@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `cac dev` builds, then rebuilds whenever a project file changes, with the same options as `cac build`.
 - `--format` always names the output format and `--input-format` the CV's source format: `cac new --format` becomes `--input-format`, and `cac convert --to` becomes `-f/--format`. The old spellings still work and print a `NOTE`. `cac dev --help` no longer offers `-o -`, which it refuses.
 - `cac check` names the file and line each warning is about (`warning[CAC204] cv.md:17: add at least one concise highlight`), including the section or variant file the part came from, instead of a path like `sections[1].entries[0]`; JSON, YAML and TOML CVs name the file and that path. `cac theme test` reads `cv.md` when the settings name no `root`, and outside a theme project it says to run `cac theme init NAME`.
+- `docs/reference/cli.md` lists every command and option as its `--help` prints it; a test keeps it in step with the binary.
 - `cac doctor` checks the settings, the CV, every variant and the theme, printing `ok`, `warn` or `fail` for each with what to do.
 - `cac get KEY` and `cac set KEY VALUE` (or `--unset`) read and change `.cac/settings.json` by dotted key, checking the settings before writing them.
 
