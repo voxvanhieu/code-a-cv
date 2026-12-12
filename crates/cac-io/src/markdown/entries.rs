@@ -342,14 +342,14 @@ impl EntryBuilder {
             let filled = inline(second, self.line)?;
             object.insert(
                 secondary.expect("sugar only where a slot exists").into(),
-                serde_json::to_value(filled).unwrap(),
+                crate::codec::to_json(&filled),
             );
         }
         let title = inline(title, self.line)?;
         if title.is_empty() {
             return markdown_error(self.line, "entry heading must contain visible text");
         }
-        object.insert(primary.into(), serde_json::to_value(title).unwrap());
+        object.insert(primary.into(), crate::codec::to_json(&title));
         type EntrySlot<'a> = (&'a str, Option<(String, usize)>, &'a dyn Fn(&str) -> bool);
         let mut slots: Vec<EntrySlot<'_>> = Vec::new();
         slots.push(("organization", self.organization.take(), &|kind: &str| {
@@ -400,7 +400,7 @@ impl EntryBuilder {
                         })?
                         .map_err(|message| ParseError::Markdown { line, message })?;
                     period_applied = true;
-                    serde_json::to_value(period).unwrap()
+                    crate::codec::to_json(&period)
                 }
                 "date" => {
                     let date = parse_date_point(&value)
@@ -410,11 +410,11 @@ impl EntryBuilder {
                             message: "invalid Date; use YYYY, YYYY-MM, YYYY-MM-DD, or an English month and year; omit Date if unknown".into(),
                         })?;
                     date_applied = true;
-                    serde_json::to_value(date).unwrap()
+                    crate::codec::to_json(&date)
                 }
                 "url" => Value::String(parse_url(&value, line)?.to_string()),
                 "location" => Value::String(inline(&value, line)?.plain()),
-                _ => serde_json::to_value(inline(&value, line)?).unwrap(),
+                _ => crate::codec::to_json(&inline(&value, line)?),
             };
             object.insert(key.into(), value);
         }
@@ -459,7 +459,7 @@ impl EntryBuilder {
                     "highlights"
                 }
                 .into(),
-                serde_json::to_value(items).unwrap(),
+                crate::codec::to_json(&items),
             );
             body = None;
         }

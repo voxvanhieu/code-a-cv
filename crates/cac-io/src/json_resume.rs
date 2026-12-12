@@ -435,8 +435,8 @@ pub fn export_json_resume_checked(cv: &CvDocument) -> Result<serde_json::Value, 
         return Err(ParseError::Validation(format!(
             "JSON Resume conversion cannot preserve {}; use Markdown, JSON, YAML, or TOML instead",
             crate::markdown::difference(
-                &serde_json::to_value(cv).unwrap(),
-                &serde_json::to_value(reparsed).unwrap(),
+                &crate::codec::to_json(cv),
+                &crate::codec::to_json(&reparsed),
                 "cv"
             )
         )));

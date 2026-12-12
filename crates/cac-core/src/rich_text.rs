@@ -224,7 +224,7 @@ fn unwrap_paragraph(mut nodes: Vec<Inline>) -> Vec<Inline> {
     }
     if nodes.len() == 1 && matches!(nodes[0], Inline::Paragraph(_)) {
         let Inline::Paragraph(body) = nodes.remove(0) else {
-            unreachable!()
+            unreachable!("checked just above: the only node is a paragraph")
         };
         body
     } else {

@@ -246,3 +246,9 @@ pub(crate) fn normalize(cv: &mut CvDocument) {
         }
     }
 }
+
+/// A model value as JSON. The model's maps all have string keys and its
+/// values are plain data, so serializing it cannot fail.
+pub(crate) fn to_json<T: serde::Serialize + ?Sized>(value: &T) -> serde_json::Value {
+    serde_json::to_value(value).expect("model types serialize to JSON: every map key is a string")
+}
