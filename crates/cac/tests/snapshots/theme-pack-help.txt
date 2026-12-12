@@ -4,3 +4,6 @@ Usage: cac theme pack
 
 Options:
   -h, --help  Print help
+
+Examples:
+  cac theme pack

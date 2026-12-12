@@ -1,10 +1,14 @@
 mod codec;
 mod json_resume;
 mod markdown;
+pub mod packs;
 
 pub use codec::{InputFormat, ParseError, parse, validate};
 pub use json_resume::{export_json_resume, export_json_resume_checked, import_json_resume};
 
 pub use markdown::{
-    STARTER_MARKDOWN, parse_date_point, parse_markdown, slugify, to_markdown, to_markdown_checked,
+    COMPACT_STARTER_MARKDOWN, MarkdownParseInfo, MarkdownStyle, STARTER_MARKDOWN,
+    heading_section_id, heading_with_id, parse_date_point, parse_markdown,
+    parse_markdown_with_info, replace_profile_field, slugify, to_markdown, to_markdown_checked,
+    to_markdown_with_style,
 };

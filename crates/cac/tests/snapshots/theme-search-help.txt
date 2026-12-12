@@ -1,0 +1,13 @@
+Search downloadable themes
+
+Usage: cac theme search [QUERY]
+
+Arguments:
+  [QUERY]  Filter by theme name or description
+
+Options:
+  -h, --help  Print help
+
+Examples:
+  cac theme search
+  cac theme search blue

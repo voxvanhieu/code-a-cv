@@ -6,11 +6,79 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### CV projects
+
+- Settings move to `.cac/settings.json`. Every command finds the project by walking up to the nearest folder with `.cac/settings.json`, so `cac build` works from any sub-folder. A `settings.json` beside the CV stops the command with a message saying where to move it; there is no migration command.
+- `cac new [DIR]` starts a project with a short starter CV (`init` remains an alias). `-o/--output` on `init` is gone: the CV is `cv.<format>` in the project folder.
+- `cac build` writes to the project's `dist/` folder by default instead of `offering/`; `cac theme test` writes its PDFs there too.
+- Sections name their component with `{.experience}` at the end of the heading, and `{#id}` names a section or entry. The section title is never read to decide what a section is: without a component, the section uses the native component its id names (`## Experience` still works), or `custom`. English titles such as `Work Experience`, `Employment` or `Technical Skills` no longer imply a kind; add `{.experience}` or `{.skills}`. Theme components take native fallbacks, like `{.metrics .custom}`.
+- `theme.toml` is the file a theme author writes: `[theme]` (name, description, author, license), `[style]` values that sit between the defaults and the CV's settings, and `[components.NAME]` with the fields its entries read and a `render` Typst file. The renderer reads it from the theme's folder, and mistakes in it are reported with the file and line. `cac theme init` writes it, and `cac theme test` generates `theme.json` (the file list and checksums a registry install verifies) from it.
+- `cac theme test --shared` checks section order within each region a theme declares in `theme.toml` under `[layout.regions]`, so a theme that draws a sidebar before its main column passes when the sidebar is declared. A section kind, id or `*` listed in two regions is a theme.toml error.
+- Theme components: a section like `## Results {.metrics .custom}` renders through the theme's `metrics` component, where every `Key: value` line of an entry is a field. With a theme that lacks the component, the section uses its first fallback the theme has; the build prints a `NOTE`, and `cac check` warns about the fallback and about fields the component does not read.
+- `cac theme use NAME` switches the project to a theme after checking it can be found, keeping the other settings. `theme install --local` now installs into the project root's `.cac/themes` from any sub-folder.
+- CV folders: a section can live in its own file named for its id (`experience.md`), placed with a `{{experience}}` line in the main CV or appended after its sections. A sub-folder is a variant that replaces, adds, or (with `drop`, `order` and `tags` in its front matter) removes and reorders sections, and changes the header through its own `cv.md`, whose front matter keys replace the main CV's fields (an empty value removes one); variants nest. `cac build backend` builds one, `cac build --all` builds the CV and every variant (`dist/cv-backend.pdf`), `cac check backend` checks one, and `cac variants` lists them. A CV's or variant's `locale:` front matter sets how its dates read and its page language, overriding `style.locale` in the settings, so a `vi/` variant prints `Nay` while the main CV prints `Present`. Errors name the file and line they come from.
+- `cac split [SECTION]...` moves sections written in the CV into their own files and leaves `{{id}}` lines in their place, checking the CV reads the same afterwards.
+- `cac dev` builds, then rebuilds whenever a project file changes, with the same options as `cac build`.
+- `cac doctor` checks the settings, the CV, every variant and the theme, printing `ok`, `warn` or `fail` for each with what to do.
+- `cac get KEY` and `cac set KEY VALUE` (or `--unset`) read and change `.cac/settings.json` by dotted key, checking the settings before writing them.
+
 - Build and smoke-test the Apple Silicon CI jobs on macOS 15 because the macOS 14 hosted runners were retired.
 - Drop macOS Intel support; releases and CI now target Apple Silicon (`aarch64-apple-darwin`) only. Existing Intel Mac installs keep working through already-published 0.3.0 artifacts.
 - Check Cargo dependencies and the pinned Rust toolchain weekly with Dependabot, and use the repository toolchain in CI and local development.
 - Run Homebrew tap formula validation on macOS 26 so Rust build dependencies have supported bottles.
 - Use version-only GitHub release titles and verify the generated title in CI.
+
+- See the [0.4 migration guide](docs/migration-0.4.md) for upgrading through the project layout, component, parser, style sheet, and layout changes below.
+
+### Markdown
+
+- Rebuild the Markdown parser on the CommonMark AST: meaning now depends only on block structure, so a file reformatted by Prettier or markdownlint builds to the same CV. Field blocks (`Email:`, `Organization:`, dates) are recognized by content rather than by adjacency to a heading, blank lines between them carry no meaning, unknown `Key:` values become open fields instead of errors, YAML front matter is accepted for `locale`, `packs`, and profile fields, heading sugar (`### Role, Organization`) fills the subtitle per field with no per-entry mode, and prose that merely starts with a number is never mistaken for a date. `Summary:` and `Contact:` join `Email`/`Phone`/`Location`/`Website` as profile fields. Checked Markdown conversion now carries open profile and entry fields.
+- Add `cac fmt --style explicit|compact|preserve` for the two FieldMark spellings: `explicit` spells every field, `compact` uses heading and date sugar, both omit a section kind, slug id or entry kind the heading already implies, and `preserve` (the default) keeps whatever the source used. Formatted output is formatter-stable: a blank line after every heading, directives (`cac:summary`, `cac:entry`) emitted only when a plain paragraph would be misread, and all five Markdown examples pass `prettier --check` after formatting.
+- Add the FieldMark grammar spec (`docs/authoring/markdown.md`) and a 14-fixture baseline corpus recording what the 0.3.0 parser produced, so every grammar change is a visible diff.
+- Add `cac fmt --style` support in the convert path and the writer payload spellings for the extension kinds (`Proficiency:`, `Role:`, `Email:`, `Phone:`, `Note:`, `Score:`).
+
+### Style sheet and rendering
+
+- Resolve the style sheet once in Rust: defaults, then theme.toml `[style]`, then settings.json `[style]` merge into one resolved style sheet with concrete lengths and hex colors that both renderers read. Every deprecated 0.3 settings key keeps working through a shim that prints a `NOTE` naming its replacement (including the inverted `allow_entry_page_break`), and the resolved sheet is served to themes as `.cac/style.json`.
+- Render Typst from the resolved style sheet: base.typ reads `.cac/style.json` (numeric lengths, hex colors, no string evaluation) and the Typst-side settings translation (`apply-settings` with its `eval`) is deleted. Determinism doubles as parity: classic builds render byte-identical PDFs against the previous pipeline, including documents with legacy settings.
+- Render the HTML document from the resolved style sheet: CSS custom properties carry fonts, colors, text layout, heading styles, spacing, link underlines, and page geometry. Dates print through the shared locale-aware formatter (en, de, fr, vi, ja) — replacing the raw ISO strings HTML previously leaked.
+- Add the `document_date` setting (YYYY-MM-DD) for deterministic builds: Typst code referencing `today()` sees the fixed date instead of the wall clock.
+- Add open fields to the rendered view and the default layouts: entry-level `Key: value` lines appear after the typed metadata, and profile-level open fields appear under the header contacts — in both PDF and HTML.
+- Emit the C3 named slots in the rendered view: photo, headline, structured address, open fields, structured periods, scalar dates, location, URL, and tags beside the legacy keys.
+- Show the same profile and entry details in PDF and HTML. The HTML page now prints a language's level and a reference's role, email, phone and note, which every PDF family already printed. The headline prints under the name and an education entry's score under its heading, in both PDF and HTML; neither printed them before. `cac build` embeds the profile photo in the HTML page as a data URI, read through the same project jail as the PDF (PNG, JPEG, GIF or WebP only, so an SVG never reaches the page). A parity test renders one CV through the classic, table, compact and sidebar families and fails when the PDF prints something the HTML page does not.
+
+### Themes and layout
+
+- Accept short (`#abc`) and alpha (`#1f4e79cc`) hex colors anywhere a color is allowed; a malformed hex value is reported as an invalid color instead of an unknown token.
+- Add layout hooks for Typst themes: a theme may export `layout` (document, header, section, entry) instead of the twelve late-bound components, with the classic family shipped as the default and the section→entry hop as the only dynamic dispatch. The 0.3 component dictionary keeps working through an adapter for one release.
+- Ship built-in layout families: `classic`, `table`, `compact`, `sidebar` (two-column regions, numbered headings, language listings), and `form` (fixed grid with requirements and rejection of unsupported sections by name). A project theme selects one with `layout: (family: "...")`.
+- Add the photo slot: `Photo:` in a CV renders in the sidebar family as a circular-cropped image. Project-relative files resolve through a jailed lookup in the render world that refuses anything escaping the project root.
+- Retire the `themeProject` marker: `cac theme init` writes real files under `.cac/` — the style sheet bridge, the base library, the layout families, and a root `main.typ` — so `typst watch .cac/main.typ` and editor extensions preview the theme outside cac. A theme project is identified by its theme directory.
+- Add three reference themes to the registry: `shapes` (sidebar with geometric shapes), `leaves` (full-bleed decorative), and `rirekisho` (JIS-style form with 和暦 dates and a bundled CJK font). The registry lists form themes separately from universal themes.
+
+### Model and conversion
+
+- Add the core model extension fields from the C1 contract: `photo`, `headline`, and structured `address` on the profile, `score` on education entries, `language` and `reference` entry kinds with typed payloads, and an ordered open `fields` map on every entry and the profile. Documents carrying these keys now parse instead of failing with unknown-field errors.
+- Add `language` and `reference` entry kinds with Markdown spellings (`Proficiency: C1`, reference contact lines), education `Score:` support, and JSON Resume import/export for photo, headline, languages, references, and education scores — a JSON Resume sample with all seven extensions round-trips losslessly.
+- Add field packs: a `fields.toml` declares open-field keys with labels, value kinds, and requiredness; `cac check --pack` validates open-field values — mistyped values and missing required fields are errors, undeclared keys are advisories. Native formats keep unknown fields end to end.
+- Add the Q2 property sweep: a seeded generator composes 250 documents across all eight entry kinds and verifies JSON/YAML/TOML round trips and both Markdown spellings parse to one model — 1,000+ conversions per run.
+- Add the Gate 1/2 verification suites: parse→checked-write→parse identity over every fixture and the shared corpus in all four native formats, and the full corpus rendered through every built-in family.
+
+### Platform and checks
+
+- Add `cac build --tags` for job-specific variants: sections and entries carry `Tags:` field lines (or `<!-- tags: ... -->` comments when a tag contains a comma), a build keeps the shared content plus everything tagged with any of the requested tags — profile data always stays — and names the artifact after the variant (`Ada_Lovelace_JobSpecific-backend_leadership.pdf` for `--tags backend,leadership`); `--only-tagged` keeps only explicitly tagged content, and a tag set that matches nothing fails with a diagnostic instead of writing a coincidental artifact.
+- Fix `file://` theme registry URLs on Windows: drive-letter paths and percent-escaped directory names now resolve, and the full workspace test suite runs in CI on Windows.
+- Add overflow detection from frame inspection: pages whose content extends beyond the page edge print a warning naming the page.
+- Enforce the formatter fixed point in CI: a job formats the five Markdown examples with `cac fmt`, then asserts Prettier and markdownlint are no-ops over them.
+- Add the ten-minute first-theme tutorial (`docs/authoring/your-first-theme.md`) and the ordered improvement roadmap (`docs/development/improvement-roadmap.md`).
+
+### Command line
+
+- Print the version with `-V` (and `--version`), the usual short flag; `-v` keeps working as a hidden alias for this release.
+- `cac build -o -` writes a single format to standard output (`--format html` or `--format pdf`) with status lines on stderr, instead of creating a folder named `-`.
+- `cac check` prints diagnostics on stderr as `warning[CAC301] path: message`, leaving only `PASS` or `FAIL` on stdout, and no longer adds a second `error: CV checks failed` line.
+- `cac theme init --no-input` never prompts and names the missing arguments instead, for scripts and CI.
+- A missing theme names the folders that were searched and suggests `cac theme list` or `cac theme install <name>`; `theme remove` names the folder it checked.
 
 ## [0.3.0]
 

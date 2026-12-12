@@ -4,10 +4,13 @@ use std::path::{Path, PathBuf};
 use crate::error::Result;
 use crate::source::print_result;
 
-pub const ABOUT: &str = "Refresh the settings JSON Schema and validate settings.json";
-pub const AFTER_HELP: &str = "The schema is written to .cac/settings.schema.json, then the current settings.json is validated.";
+pub const ABOUT: &str = "Refresh the settings JSON Schema and validate .cac/settings.json";
+pub const AFTER_HELP: &str = "The schema is written to .cac/settings.schema.json, then the project's .cac/settings.json is validated.\n\nExamples:\n  cac schema";
 
-pub const SETTINGS_SCHEMA_REFERENCE: &str = ".cac/settings.schema.json";
+/// The schema file, relative to the project root.
+pub const SETTINGS_SCHEMA_FILE: &str = ".cac/settings.schema.json";
+/// The `$schema` value in `.cac/settings.json`: the file beside it.
+pub const SETTINGS_SCHEMA_REFERENCE: &str = "settings.schema.json";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SyncStatus {
@@ -17,17 +20,16 @@ pub enum SyncStatus {
 }
 
 pub fn run() -> Result<()> {
-    let project = Path::new("");
-    let (path, status) = sync(project)?;
+    let project = crate::project::Project::discover(Path::new("."))?;
+    let settings = project.settings_file()?.to_path_buf();
+    let (path, status) = sync(&project.root)?;
     print_status(&path, status);
-    let settings = Path::new("settings.json");
-    cac_render::Settings::from_path(settings)?;
-    print_result("valid", settings);
+    print_result("valid", &settings);
     Ok(())
 }
 
 pub fn sync(project: &Path) -> Result<(PathBuf, SyncStatus)> {
-    let path = project.join(SETTINGS_SCHEMA_REFERENCE);
+    let path = project.join(SETTINGS_SCHEMA_FILE);
     let expected = schema_bytes()?;
     let status = match fs::read(&path) {
         Ok(actual) if actual == expected => SyncStatus::Unchanged,
@@ -50,7 +52,19 @@ pub fn sync_and_report(project: &Path) -> Result<()> {
     Ok(())
 }
 
-fn schema_bytes() -> Result<Vec<u8>> {
+/// Like [`sync_and_report`], with the status line on stderr for commands
+/// whose stdout carries a document.
+pub fn sync_and_report_to_stderr(project: &Path) -> Result<()> {
+    let (path, status) = sync(project)?;
+    match status {
+        SyncStatus::Created => eprintln!("CREATED {}", crate::source::display(&path).display()),
+        SyncStatus::Updated => eprintln!("UPDATED {}", crate::source::display(&path).display()),
+        SyncStatus::Unchanged => {}
+    }
+    Ok(())
+}
+
+pub(crate) fn schema_bytes() -> Result<Vec<u8>> {
     let mut bytes = serde_json::to_vec_pretty(&cac_render::settings_schema())?;
     bytes.push(b'\n');
     Ok(bytes)

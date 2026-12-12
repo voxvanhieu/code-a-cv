@@ -1,6 +1,7 @@
-use std::{fs, path::Path};
+use std::{collections::BTreeSet, fs, path::Path};
 
-use cac_render::{RenderOptions, Settings, test_shared_theme};
+use cac_io::{InputFormat, parse};
+use cac_render::{RenderOptions, Settings, test_pdf_text, test_shared_theme};
 use tempfile::tempdir;
 
 #[test]
@@ -17,17 +18,41 @@ fn embedded_classic_preserves_shared_corpus_content_and_links() {
     );
 }
 
+/// The registry's universal themes, from both indexes: 0.3 clients read
+/// `index.json`, 0.4 reads `index.v2.json`, and a theme may be listed in
+/// either or both.
+fn registry_entries(root: &Path, list: &str) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    for index in ["themes/index.json", "themes/index.v2.json"] {
+        let index: serde_json::Value =
+            serde_json::from_slice(&fs::read(root.join(index)).unwrap()).unwrap();
+        for theme in index[list].as_array().into_iter().flatten() {
+            // Form themes reject sections by design; the shared corpus is
+            // the universal-theme acceptance, not theirs.
+            if list == "themes" && theme.get("kind").and_then(|kind| kind.as_str()) == Some("form")
+            {
+                continue;
+            }
+            names.insert(theme["name"].as_str().unwrap().to_owned());
+        }
+    }
+    names
+}
+
 #[test]
 fn registry_and_table_themes_preserve_shared_corpus() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let index: serde_json::Value =
-        serde_json::from_slice(&fs::read(root.join("themes/index.json")).unwrap()).unwrap();
-    for theme in index["themes"].as_array().unwrap() {
-        let name = theme["name"].as_str().unwrap();
+    let themes = registry_entries(&root, "themes");
+    // Guard against the index shape changing under the test: the v2-only
+    // themes must be part of the run.
+    for name in ["classic-blue", "leaves", "shapes"] {
+        assert!(themes.contains(name), "{name} missing from the registry");
+    }
+    for name in &themes {
         test_shared_theme(&RenderOptions {
             project_dir: Some(root.clone()),
             settings: Settings {
-                theme: Some(name.into()),
+                theme: Some(name.clone()),
                 ..Settings::default()
             },
             ..RenderOptions::default()
@@ -43,6 +68,77 @@ fn registry_and_table_themes_preserve_shared_corpus() {
         ..RenderOptions::default()
     })
     .unwrap();
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for entry in fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_dir(&entry.path(), &target);
+        } else {
+            fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
+
+/// Form themes cannot take the shared corpus, so each renders its own
+/// sample CV from `fixtures/forms/NAME.md` in a project of its own (with
+/// `fixtures/forms/photo.png` as `photo.png`), and the name and every
+/// entry heading in the sample must reach the PDF.
+#[test]
+fn registry_form_themes_render_their_sample() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let forms = registry_entries(&root, "forms");
+    assert!(
+        forms.contains("rirekisho"),
+        "rirekisho missing from the registry"
+    );
+    for name in &forms {
+        let sample = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("fixtures/forms")
+            .join(format!("{name}.md"));
+        let source = fs::read_to_string(&sample)
+            .unwrap_or_else(|_| panic!("form theme {name} needs a sample at {}", sample.display()));
+        let cv = parse(&source, InputFormat::Markdown).unwrap();
+        let project = tempdir().unwrap();
+        copy_dir(
+            &root.join("themes").join(name),
+            &project.path().join(".cac/themes").join(name),
+        );
+        fs::copy(
+            sample.with_file_name("photo.png"),
+            project.path().join("photo.png"),
+        )
+        .unwrap();
+        let text = test_pdf_text(
+            &cv,
+            &RenderOptions {
+                project_dir: Some(project.path().join(".cac")),
+                settings: Settings {
+                    theme: Some(name.clone()),
+                    ..Settings::default()
+                },
+                ..RenderOptions::default()
+            },
+        )
+        .unwrap_or_else(|error| panic!("{name}: {error}"));
+        let text: String = text.split_whitespace().collect();
+        let mut expected = vec![cv.profile.name.clone()];
+        for section in &cv.sections {
+            for entry in &section.entries {
+                expected.push(entry.kind.heading().0.plain());
+            }
+        }
+        for value in expected {
+            let value: String = value.split_whitespace().collect();
+            assert!(
+                text.contains(&value),
+                "{name}: `{value}` missing from the PDF"
+            );
+        }
+    }
 }
 
 #[test]
@@ -146,4 +242,73 @@ fn table_selection_checks_every_row_and_preserves_child_style_overrides() {
         },
     )
     .unwrap();
+}
+
+#[test]
+fn shared_gate_reports_a_broken_theme_manifest() {
+    let directory = tempdir().unwrap();
+    let target = directory.path().join("themes/broken");
+    fs::create_dir_all(&target).unwrap();
+    fs::write(
+        target.join("theme.typ"),
+        "#import \"/.cac/base.typ\" as base\n#let theme = base.extend()",
+    )
+    .unwrap();
+    fs::write(
+        target.join("theme.toml"),
+        "[theme]\nname = \"broken\"\n[layout.regions]\nmain = [\"*\"]\nside = [\"*\"]\n",
+    )
+    .unwrap();
+    let error = test_shared_theme(&RenderOptions {
+        project_dir: Some(directory.path().into()),
+        settings: Settings {
+            theme: Some("broken".into()),
+            ..Settings::default()
+        },
+        ..RenderOptions::default()
+    })
+    .err()
+    .expect("a broken theme.toml fails");
+    assert!(error.message.contains("theme.toml"), "{error}");
+    assert!(error.message.contains("places `*` in both"), "{error}");
+}
+
+/// A theme that draws its skills sidebar before the main column.
+const SIDEBAR_FIRST: &str = r#"
+#import "/.cac/base.typ" as base
+#let document(ctx) = {
+  let sidebar = ctx.cv.sections.filter(section => section.kind == "skills")
+  let main = ctx.cv.sections.filter(section => section.kind != "skills")
+  (base.components.document)((..ctx, cv: (..ctx.cv, sections: sidebar + main)))
+}
+#let theme = base.extend(components: (document: document))
+"#;
+
+#[test]
+fn shared_gate_checks_order_within_declared_regions() {
+    let directory = tempdir().unwrap();
+    let target = directory.path().join("themes/sidebar");
+    fs::create_dir_all(&target).unwrap();
+    fs::write(target.join("theme.typ"), SIDEBAR_FIRST).unwrap();
+    let options = RenderOptions {
+        project_dir: Some(directory.path().into()),
+        settings: Settings {
+            theme: Some("sidebar".into()),
+            ..Settings::default()
+        },
+        ..RenderOptions::default()
+    };
+    // Read across the page, the sidebar breaks source order.
+    let error = test_shared_theme(&options)
+        .err()
+        .expect("undeclared sidebar fails");
+    assert!(error.message.contains("section order changed"), "{error}");
+    assert!(!error.message.contains("in region"), "{error}");
+
+    fs::write(
+        target.join("theme.toml"),
+        "[theme]\nname = \"sidebar\"\n\n[layout.regions]\nsidebar = [\"skills\"]\nmain = [\"*\"]\n",
+    )
+    .unwrap();
+    test_shared_theme(&options).unwrap();
 }

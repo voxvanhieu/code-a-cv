@@ -1,0 +1,15 @@
+Make a theme the project's theme in .cac/settings.json
+
+Usage: cac theme use <THEME>
+
+Arguments:
+  <THEME>  The theme's name, as `cac theme list` shows it
+
+Options:
+  -h, --help  Print help
+
+The theme can be embedded, installed for the user, or in the project's .cac/themes.
+
+Examples:
+  cac theme use classic-blue
+  cac theme use my-theme

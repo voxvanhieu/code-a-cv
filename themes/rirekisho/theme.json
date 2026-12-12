@@ -1,0 +1,42 @@
+{
+  "name": "rirekisho",
+  "description": "A JIS-style 履歴書 form: fixed grid, 和暦 era dates, photo cell, CJK font bundled",
+  "author": "Code a CV contributors",
+  "author_url": "https://github.com/voxvanhieu/code-a-cv/graphs/contributors",
+  "license": "MIT AND OFL-1.1",
+  "preview": "preview.jpg",
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "bf5d779b5c5639234138938a4dff95c9016104882661cc09f8399d3fdc28432f"
+    },
+    {
+      "path": "components/certifications.typ",
+      "sha256": "d38c0a3ae9d169a33ae41b6357db3460efc3bd2a67bcba49fc447b964a8e1de2"
+    },
+    {
+      "path": "components/rows.typ",
+      "sha256": "0b7feb4977d72432f598ca8d8f8abb30d4f1a7000cb19c4c761d41b80c5e8056"
+    },
+    {
+      "path": "fonts/NotoSansJP-Regular.otf",
+      "sha256": "4098399548ba4e2c878f49aa92437ef24eaf866c8da7c5d40dee86d2833c6346"
+    },
+    {
+      "path": "fonts/OFL.txt",
+      "sha256": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9"
+    },
+    {
+      "path": "preview.jpg",
+      "sha256": "530650dbfddf8d073fb6f89954a3015cf3af2db952670a511b1f9157c5c5df9e"
+    },
+    {
+      "path": "theme.toml",
+      "sha256": "f212c6b469ba37d8fe8920c982c565265dff153bd0b5f09732044547c65ca989"
+    },
+    {
+      "path": "theme.typ",
+      "sha256": "736ba79664196b3ac33bbd05d56523b1166c06967080689a638c7b5f31ddcf3d"
+    }
+  ]
+}

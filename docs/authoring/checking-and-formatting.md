@@ -20,6 +20,28 @@ reported diagnostic fail the check, which is useful when enforcing editorial
 rules. Invalid syntax, conflicting fields, and invalid dates must be corrected.
 The check command defaults to `cv.md`; specify the filename for other sources.
 
+Each diagnostic is one line on standard error, in the form
+`warning[CAC301] sections[0].entries[0].highlights[0]: remove first-person pronouns`.
+Standard output carries only the `--explain` JSON and a final `PASS` or `FAIL`,
+so scripts can read the result without parsing the diagnostics. `FAIL` exits
+with status 1.
+
+## Check the project
+
+`cac doctor` looks at everything a build needs and prints one line for each
+part: the settings, the CV, every variant, and the theme. Lines start with
+`ok`, `warn` or `fail`, and a failing line says what to do. The command ends
+with `PASS` or `FAIL` and exits non-zero on `FAIL`.
+
+```text
+ok    cac 0.4.0
+ok    settings: .cac/settings.json
+ok    CV: cv.md, 4 sections
+ok    variants: backend, backend/senior
+ok    theme: classic (embedded)
+PASS
+```
+
 ## Format source files
 
 ```sh
@@ -31,7 +53,7 @@ cac fmt cv.toml
 cat cv.json | cac fmt - --input-format json
 ```
 
-With no filename, `cac fmt` uses `settings.json`'s `root`, falling back to `cv.md`.
+With no filename, `cac fmt` uses the `root` in `.cac/settings.json`, falling back to `cv.md`.
 The filename extension selects the format; `--input-format` overrides it. Standard
 input defaults to Markdown. JSON Resume can use `--input-format jsonresume`.
 

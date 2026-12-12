@@ -1,9 +1,9 @@
 use cac_core::{
-    CvDocument, EducationEntry, Entry, EntryKind, ExperienceEntry, Origin, Period, Profile,
-    RichText, Section, SectionKind, SkillGroupEntry, TagSet,
+    CvDocument, EducationEntry, Entry, EntryKind, ExperienceEntry, FieldMap, Origin, Period,
+    Profile, RichText, Section, SectionKind, SkillGroupEntry, TagSet,
 };
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use url::Url;
 
 use crate::{ParseError, parse_date_point};
@@ -21,6 +21,10 @@ struct JsonResume {
     education: Vec<JsonEducation>,
     #[serde(default)]
     skills: Vec<JsonSkill>,
+    #[serde(default)]
+    languages: Vec<JsonLanguage>,
+    #[serde(default)]
+    references: Vec<JsonReference>,
 }
 
 #[derive(Default, Deserialize)]
@@ -33,6 +37,10 @@ struct JsonBasics {
     location: Option<JsonLocation>,
     url: Option<Url>,
     summary: Option<String>,
+    #[serde(default)]
+    image: Option<String>,
+    #[serde(default)]
+    label: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -65,7 +73,27 @@ struct JsonEducation {
     start_date: Option<String>,
     end_date: Option<String>,
     #[serde(default)]
+    score: Option<String>,
+    #[serde(default)]
     courses: Vec<String>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct JsonLanguage {
+    #[serde(default)]
+    language: String,
+    #[serde(default)]
+    fluency: Option<String>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct JsonReference {
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    reference: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -97,10 +125,84 @@ pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
         website: resume.basics.url,
         summary: resume.basics.summary.as_deref().map(RichText::literal),
         contacts: Vec::new(),
+        // photo/headline/address mapping lands with the core-extension
+        // behavior task; the model carries the fields already.
+        photo: resume.basics.image.clone(),
+        headline: resume.basics.label.clone(),
+        address: None,
+        fields: FieldMap::new(),
     };
     let mut sections = Vec::new();
+    let language_entries: Vec<Entry> = resume
+        .languages
+        .iter()
+        .filter(|language| !language.language.is_empty())
+        .map(|language| -> Result<Entry, ParseError> {
+            Ok(Entry {
+                id: None,
+                kind: EntryKind::Language(cac_core::LanguageEntry {
+                    name: RichText::literal(&language.language),
+                    proficiency: language.fluency.as_deref().map(|level| {
+                        cac_core::SkillLevel::parse(level)
+                            .unwrap_or(cac_core::SkillLevel::Named(level.to_string()))
+                    }),
+                }),
+                tags: TagSet::new(),
+                content: None,
+                fields: FieldMap::new(),
+                origin: Origin::default(),
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    if !language_entries.is_empty() {
+        sections.push(Section {
+            fallback: Vec::new(),
+            id: "languages".into(),
+            title: "Languages".into(),
+            kind: SectionKind::Custom,
+            tags: TagSet::new(),
+            entries: language_entries,
+        });
+    }
+    let reference_entries: Vec<Entry> = resume
+        .references
+        .iter()
+        .enumerate()
+        .map(|(index, reference)| -> Result<Entry, ParseError> {
+            let name = reference
+                .name
+                .clone()
+                .unwrap_or_else(|| format!("Reference {}", index + 1));
+            Ok(Entry {
+                id: None,
+                kind: EntryKind::Reference(cac_core::ReferenceEntry {
+                    name: RichText::literal(&name),
+                    organization: None,
+                    role: None,
+                    email: None,
+                    phone: None,
+                    note: reference.reference.clone(),
+                }),
+                tags: TagSet::new(),
+                content: None,
+                fields: FieldMap::new(),
+                origin: Origin::default(),
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    if !reference_entries.is_empty() {
+        sections.push(Section {
+            fallback: Vec::new(),
+            id: "references".into(),
+            title: "References".into(),
+            kind: SectionKind::Custom,
+            tags: TagSet::new(),
+            entries: reference_entries,
+        });
+    }
     if !resume.work.is_empty() {
         sections.push(Section {
+            fallback: Vec::new(),
             id: "experience".into(),
             title: "Experience".into(),
             kind: SectionKind::Experience,
@@ -110,6 +212,7 @@ pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
                 .into_iter()
                 .map(|value| -> Result<Entry, ParseError> {
                     Ok(Entry {
+                        id: None,
                         kind: EntryKind::Experience(ExperienceEntry {
                             role: RichText::literal(&value.position),
                             organization: RichText::literal(&value.name),
@@ -124,6 +227,7 @@ pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
                         }),
                         tags: TagSet::new(),
                         content: None,
+                        fields: FieldMap::new(),
                         origin: Origin::default(),
                     })
                 })
@@ -132,6 +236,7 @@ pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
     }
     if !resume.education.is_empty() {
         sections.push(Section {
+            fallback: Vec::new(),
             id: "education".into(),
             title: "Education".into(),
             kind: SectionKind::Education,
@@ -146,11 +251,13 @@ pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
                         .collect::<Vec<_>>()
                         .join(" in ");
                     Ok(Entry {
+                        id: None,
                         kind: EntryKind::Education(EducationEntry {
                             qualification: RichText::literal(&qualification),
                             institution: RichText::literal(&value.institution),
                             period: json_period(value.start_date, value.end_date)?,
                             date: None,
+                            score: value.score.clone(),
                             highlights: value
                                 .courses
                                 .iter()
@@ -159,6 +266,7 @@ pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
                         }),
                         tags: TagSet::new(),
                         content: None,
+                        fields: FieldMap::new(),
                         origin: Origin::default(),
                     })
                 })
@@ -167,6 +275,7 @@ pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
     }
     if !resume.skills.is_empty() {
         sections.push(Section {
+            fallback: Vec::new(),
             id: "skills".into(),
             title: "Skills".into(),
             kind: SectionKind::Skills,
@@ -175,6 +284,7 @@ pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
                 .skills
                 .into_iter()
                 .map(|value| Entry {
+                    id: None,
                     kind: EntryKind::SkillGroup(SkillGroupEntry {
                         name: RichText::literal(&value.name),
                         skills: value
@@ -185,6 +295,7 @@ pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
                     }),
                     tags: TagSet::new(),
                     content: None,
+                    fields: FieldMap::new(),
                     origin: Origin::default(),
                 })
                 .collect(),
@@ -247,14 +358,72 @@ pub fn export_json_resume(cv: &CvDocument) -> serde_json::Value {
         EntryKind::SkillGroup(value) => Some(json!({ "name": value.name.plain(), "keywords": value.skills.iter().map(RichText::plain).collect::<Vec<_>>() })),
         _ => None,
     }).collect();
+    let languages: Vec<_> = cv
+        .sections
+        .iter()
+        .flat_map(|section| &section.entries)
+        .filter_map(|entry| match &entry.kind {
+            EntryKind::Language(value) => Some(json!({
+                "language": value.name.plain(),
+                "fluency": value.proficiency.as_ref().map(ToString::to_string),
+            })),
+            _ => None,
+        })
+        .collect();
+    let references: Vec<_> = cv
+        .sections
+        .iter()
+        .flat_map(|section| &section.entries)
+        .filter_map(|entry| match &entry.kind {
+            EntryKind::Reference(value) => Some(json!({
+                "name": value.name.plain(),
+                "reference": value.note,
+            })),
+            _ => None,
+        })
+        .collect();
+    let education: Vec<_> = education
+        .into_iter()
+        .enumerate()
+        .map(|(index, mut value)| {
+            // Education scores live in the model; walk the source entries in
+            // order to find the matching score.
+            let score = cv
+                .sections
+                .iter()
+                .flat_map(|section| &section.entries)
+                .filter_map(|entry| match &entry.kind {
+                    EntryKind::Education(value) => value.score.clone(),
+                    _ => None,
+                })
+                .nth(index);
+            if let Some(score) = score {
+                value["score"] = serde_json::Value::String(score);
+            }
+            value
+        })
+        .collect();
+    let mut basics = json!({
+        "name": cv.profile.name, "email": cv.profile.email, "phone": cv.profile.phone,
+        "url": cv.profile.website, "summary": cv.profile.summary.as_ref().map(RichText::plain),
+        "location": cv
+            .profile
+            .location
+            .as_ref()
+            .map(|city| json!({ "city": city }))
+            .unwrap_or(Value::Null),
+    });
+    if let Some(photo) = &cv.profile.photo {
+        basics["image"] = serde_json::Value::String(photo.clone());
+    }
+    if let Some(headline) = &cv.profile.headline {
+        basics["label"] = serde_json::Value::String(headline.clone());
+    }
     json!({
         "$schema": "https://raw.githubusercontent.com/jsonresume/resume-schema/master/schema.json",
-        "basics": {
-            "name": cv.profile.name, "email": cv.profile.email, "phone": cv.profile.phone,
-            "url": cv.profile.website, "summary": cv.profile.summary.as_ref().map(RichText::plain),
-            "location": { "city": cv.profile.location }
-        },
-        "work": work, "education": education, "skills": skills
+        "basics": basics,
+        "work": work, "education": education, "skills": skills,
+        "languages": languages, "references": references
     })
 }
 

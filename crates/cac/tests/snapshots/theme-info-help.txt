@@ -1,0 +1,12 @@
+Show a downloadable theme's metadata
+
+Usage: cac theme info <THEME>
+
+Arguments:
+  <THEME>  A downloadable theme's name, as `cac theme search` shows it
+
+Options:
+  -h, --help  Print help
+
+Examples:
+  cac theme info classic-blue

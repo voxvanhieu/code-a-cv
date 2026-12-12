@@ -4,7 +4,7 @@
 
 ## Render PDF or HTML
 
-Run commands from the CV project directory:
+Run commands anywhere inside the CV project, the folder that holds `.cac/`:
 
 ```sh
 cac build
@@ -13,18 +13,27 @@ cac build cv.yaml --format pdf
 cac build cv.md --output previews
 ```
 
-`cac build` selects the `root` in `settings.json`, falling back to `cv.md`.
-An explicit filename selects that source. Output defaults to `offering/`;
+`cac build` selects the `root` in `.cac/settings.json`, falling back to `cv.md`.
+An explicit filename selects that source, and a variant name or folder
+(`cac build backend`) builds that variant; `cac build --all` builds the CV and
+every variant. See [CV folders and variants](cv-folders.md). Output defaults to the project's `dist/`;
 existing artifacts with the same names are replaced. HTML uses the HTML renderer;
 Typst theme layouts and PDF typography settings apply to PDF output.
 
+## Rebuild while you edit
+
+`cac dev` builds once, then again whenever a file in the project changes:
+the CV, its section files and variants, the settings, or a project theme. It
+takes the same options as `cac build` (`cac dev backend --format pdf,html`).
+Press Ctrl-C to stop.
+
 ## Project settings
 
-The starter creates `settings.json`. For example:
+Settings live in `.cac/settings.json`. `cac new` creates it. For example:
 
 ```json
 {
-  "$schema": ".cac/settings.schema.json",
+  "$schema": "settings.schema.json",
   "root": "cv.md",
   "naming": "Ada_Lovelace_Engineering",
   "theme": "classic",
@@ -34,11 +43,25 @@ The starter creates `settings.json`. For example:
 ```
 
 `root` selects the input; `naming` selects the artifact basename. This example
-produces `offering/Ada_Lovelace_Engineering.pdf`. Without `naming`, the source
+produces `dist/Ada_Lovelace_Engineering.pdf`. Without `naming`, the source
 filename supplies the basename.
 
-`cac init` and `cac build` refresh `.cac/settings.schema.json` for editor
+`cac get` and `cac set` read and change one setting by key, with dots for
+nested settings. `cac set` checks the result before writing it:
+
+```sh
+cac get theme
+cac set page.paper us-letter
+cac set typography.font_size 10pt
+cac set naming --unset
+```
+
+`cac new` and `cac build` refresh `.cac/settings.schema.json` for editor
 completion and validation. Use that schema to explore supported settings.
-Pass `--settings path/to/settings.json` to select a settings file explicitly.
+Pass `--settings path/to/.cac/settings.json` to select a settings file explicitly.
+
+A `settings.json` beside the CV is from before 0.4. cac stops with a message
+instead of reading it; move it to `.cac/settings.json` and set its `"$schema"` to
+`"settings.schema.json"`.
 See [using themes](themes.md) for theme selection and the
 [customized-layout example](../examples/customized-layout/README.md) for layout settings.

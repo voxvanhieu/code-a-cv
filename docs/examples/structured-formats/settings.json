@@ -1,6 +1,0 @@
-{
-  "$schema": ".cac/settings.schema.json",
-  "root": "cv.yaml",
-  "naming": "Ada_Lovelace_StructuredFormats",
-  "theme": "classic"
-}

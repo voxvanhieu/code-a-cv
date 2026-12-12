@@ -1,0 +1,26 @@
+{
+  "name": "shapes",
+  "description": "A sidebar layout with soft geometric shapes and a muted accent palette",
+  "author": "Code a CV contributors",
+  "author_url": "https://github.com/voxvanhieu/code-a-cv/graphs/contributors",
+  "license": "MIT",
+  "preview": "preview.jpg",
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "08d44782be44c4012d8a0718522ccbf1252e2a438e6dd259893df051b4cba613"
+    },
+    {
+      "path": "preview.jpg",
+      "sha256": "416584cbab52d317fbacab65a543689d7b0646b028eba2e4da2e092f2942ff52"
+    },
+    {
+      "path": "theme.toml",
+      "sha256": "f9065c731d1db69995f0e0bd5fccbcba98d655dcfbb5bb316f1edb7a351c6c4a"
+    },
+    {
+      "path": "theme.typ",
+      "sha256": "79c612c34a67465f471ba80233eaa8e3b7a80d3e2e185cfd2338924a3d586ed6"
+    }
+  ]
+}

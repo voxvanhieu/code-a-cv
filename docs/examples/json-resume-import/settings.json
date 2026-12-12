@@ -1,6 +1,0 @@
-{
-  "$schema": ".cac/settings.schema.json",
-  "root": "Ada_Lovelace.md",
-  "naming": "Ada_Lovelace_JsonResumeImport",
-  "theme": "classic"
-}

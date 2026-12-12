@@ -1,6 +1,8 @@
 /target
 /dist
 /offering/
+/.cac/
 docs/examples/**/.cac/settings.schema.json
 /cv.md
 **/*.rs.bk
+node_modules/

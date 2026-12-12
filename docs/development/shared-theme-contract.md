@@ -18,6 +18,45 @@ Existing manifests should remove the obsolete version field; package metadata
 continues to reject unknown fields. Custom components should tolerate optional
 fields and use generic fallbacks for unfamiliar entry kinds.
 
+## The 0.4 hook contract (landing)
+
+Version 0.4 replaces the twelve late-bound components with **four hooks over
+pure helpers**, composed statically. The compiled reference for the signatures
+lives in `crates/cac-render/src/typst/contract.typ`, which imports nothing from
+cac and therefore compiles with plain `typst` — editors and `typst watch` can
+check layout code against real signatures. Until the layout-hook task lands,
+the component dictionary below remains the supported authoring surface; 0.4
+accepts it through an adapter for one release.
+
+```typst
+#let layout = (
+  document: (ctx, children) => ...,  // owns the page setup; may be omitted
+  header:  (ctx) => ...,             // the name block
+  section: (ctx, section) => ...,    // dispatches entries to ctx.layout.entry
+  entry:   (ctx, entry) => ...,      // one entry from its named slots
+)
+```
+
+`ctx` carries three keys: `ctx.cv` (the view), `ctx.style` (the resolved style
+sheet — numeric lengths, concrete colors, no strings to evaluate), and
+`ctx.layout` (the active hook table). The only dynamic hop is
+`(ctx.layout.entry)(ctx, entry)`; extra parentheses are required because Typst
+does not call dictionary keys directly. `heading`, `styled_text`, `rich`,
+`highlight_list`, `summary`, `footer`, `section_heading`, and `entry_details`
+stop being override points: they are style keys on the sheet or helpers a hook
+calls explicitly, which removes the recursion hazard and the question of which
+of three entry renderers to replace.
+
+The view carries **named slots** instead of `primary`/`secondary`/`metadata`:
+`title`, `subtitle`, `period`, `date`, `location`, `url`, `fields`,
+`highlights`, `content`, and `tags`, defined in
+`crates/cac-render/src/view/types.rs`. Dates are **structured** —
+`(y: 2023, m: 1)` or `"present"` — never pre-formatted strings, so one
+locale-aware formatter per renderer produces display text from the sheet's
+`locale` key. `content` is a slot in its own right rather than a trailing
+`description` metadata item, and `fields` holds open `Key: value` data the
+model does not type; a theme documents the keys it reads.
+
 ## Author obligations
 
 A shared theme presents arbitrary supported CV content. Select layouts using
@@ -153,7 +192,7 @@ are loaded through `#[cfg(test)]` declarations so they can test private helpers.
 
 Run `cac theme test --shared` in a theme-development project. It runs the normal
 preview plus bundled fixtures and stages artifacts only after all checks pass.
-Fixture PDFs are `offering/<theme>-shared-<fixture>.pdf`; they do not replace the
+Fixture PDFs are `dist/<theme>-shared-<fixture>.pdf`; they do not replace the
 project preview or enter package inventory. `cac theme test` and `cac theme pack`
 retain the project-specific workflow.
 
@@ -163,11 +202,19 @@ dates, unknown endpoints, single event dates, multiple labeled contacts, paragra
 nested and numbered lists, rich text, links, Unicode, literal markup, long titles/URLs, oversized
 entries, and common settings. It checks distinct markers, dates, phone values,
 entry/section order, and link destinations in the laid-out document used to export
-the PDF. Renderer tests also exercise unknown kinds at the view boundary and
+the PDF. A theme that places sections in columns declares them in `theme.toml`
+under `[layout.regions]`, naming the section kinds or ids each region holds
+(`*` catches the rest; each belongs to one region). Order is then checked
+within each region, so a sidebar drawn before the main column passes.
+Renderer tests also exercise unknown kinds at the view boundary and
 helper selection. These checks do not prove glyph appearance, clipping, or every
 possible override. Review representative PDFs and source before registry admission.
-Workspace tests run the same corpus for embedded classic, every registry entry,
-and the table example; CI runs for theme-only changes as well as code changes.
+Workspace tests run the same corpus for embedded classic, every universal theme
+in `themes/index.json` and `themes/index.v2.json`, and the table example. Form
+themes reject sections they cannot place, so each one listed under `forms`
+instead renders its own sample, `crates/cac-render/fixtures/forms/NAME.md`, and
+the test fails when a form has no sample or drops the name or an entry
+heading. CI runs for theme-only changes as well as code changes.
 
 The reference-theme migration was visually checked using the registry previews,
 complete and settings fixtures, mixed fallback, and continuation pages from the

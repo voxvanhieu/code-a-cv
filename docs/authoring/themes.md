@@ -11,20 +11,35 @@ cac theme install classic-blue --local
 ```
 
 `--local` installs into this project's `.cac/themes/`. Omit it to install for
-all your projects. Set the theme in the existing `settings.json`:
+all your projects. Then switch the project to it:
 
-```json
-{
-  "theme": "classic-blue"
-}
+```sh
+cac theme use classic-blue
 ```
 
-Keep your other settings, then run `cac build` to render the PDF.
+`cac theme use` checks that the theme can be found (in the project, in your
+user folder, or built in) and writes its name to `.cac/settings.json`,
+keeping your other settings. Run `cac build` to render the PDF.
 
-FieldMark's section `Kind:` and `Id:` values are passed to themes. A theme can
-recognize categories such as `certifications` without rebuilding the CLI;
-unrecognized categories use the normal layout. Section categories do not add
-new structured entry fields. See [theme-defined sections](fieldmark.md#theme-defined-sections).
+## Components
+
+A section names the component it uses: `## Kinh nghiệm {.experience}`. The
+native components (`experience`, `education`, `projects`, `publications`,
+`skills`, `languages`, `references`, `custom`) work with every theme. A theme
+can add its own, which a CV uses with a fallback for other themes:
+
+```markdown
+## Results {.metrics .custom}
+
+### Latency
+Value: 40%
+Label: lower p99
+```
+
+Under a theme component, every `Key: value` line of an entry is a field the
+theme reads. With a theme that has no `metrics` component, the section renders
+as the first fallback the theme has, here `custom`. `cac check` says when that
+happens, and when an entry has a field the component does not read.
 
 To create a theme, follow the [theme contribution guide](../../themes/README.md).
 Its implementation must follow the [shared theme contract](../development/shared-theme-contract.md).

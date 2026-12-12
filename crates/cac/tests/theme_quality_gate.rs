@@ -34,16 +34,18 @@ fn project() -> TempDir {
     .assert()
     .success();
     edit_manifest(root.path(), |manifest| {
-        manifest["description"] = "A useful theme".into()
+        manifest.insert("description".into(), "A useful theme".into());
     });
     root
 }
 
-fn edit_manifest(root: &Path, edit: impl FnOnce(&mut serde_json::Value)) {
-    let path = root.join(".cac/themes/portfolio/theme.json");
-    let mut value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    edit(&mut value);
-    fs::write(path, serde_json::to_vec_pretty(&value).unwrap()).unwrap();
+/// Edit the `[theme]` table of the theme's `theme.toml`, the file its
+/// author writes; `theme.json` is generated from it.
+fn edit_manifest(root: &Path, edit: impl FnOnce(&mut toml::Table)) {
+    let path = root.join(".cac/themes/portfolio/theme.toml");
+    let mut value: toml::Table = toml::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    edit(value["theme"].as_table_mut().unwrap());
+    fs::write(path, toml::to_string(&value).unwrap()).unwrap();
 }
 
 fn artifacts(root: &Path) -> Vec<Vec<u8>> {
@@ -51,7 +53,7 @@ fn artifacts(root: &Path) -> Vec<Vec<u8>> {
         ".cac/themes/portfolio/theme.json",
         ".cac/themes/portfolio/README.md",
         ".cac/themes/portfolio/preview.jpg",
-        "offering/portfolio.pdf",
+        "dist/portfolio.pdf",
         "portfolio.zip",
     ]
     .iter()
@@ -91,7 +93,7 @@ fn invalid_arguments_fail_before_any_prompt_or_files() {
 fn initialization_never_overwrites_existing_targets() {
     for target in [
         "cv.md",
-        "settings.json",
+        ".cac/settings.json",
         ".cac/settings.schema.json",
         ".cac/themes/portfolio",
     ] {
@@ -140,10 +142,10 @@ fn test_and_pack_require_consistent_project_settings() {
         r#"{"theme":"../bad","themeProject":"../bad"}"#,
     ] {
         let root = tempdir().unwrap();
-        fs::write(root.path().join("settings.json"), settings).unwrap();
+        fs::write(settings_file(root.path()), settings).unwrap();
         for command in ["test", "pack"] {
             cac(root.path(), &["theme", command]).assert().failure();
-            assert!(!root.path().join("offering").exists());
+            assert!(!root.path().join("dist").exists());
         }
     }
 }
@@ -151,16 +153,18 @@ fn test_and_pack_require_consistent_project_settings() {
 #[test]
 fn invalid_metadata_and_missing_entrypoint_fail_without_output() {
     for (key, value) in [
-        ("name", serde_json::json!("other")),
-        ("description", serde_json::json!(" ")),
-        ("author", serde_json::json!("bad\nauthor")),
-        ("license", serde_json::json!("")),
-        ("author_url", serde_json::json!("file:///tmp")),
+        ("name", "other"),
+        ("description", " "),
+        ("author", "bad\nauthor"),
+        ("license", ""),
+        ("author_url", "file:///tmp"),
     ] {
         let root = project();
-        edit_manifest(root.path(), |manifest| manifest[key] = value);
+        edit_manifest(root.path(), |manifest| {
+            manifest.insert(key.into(), value.into());
+        });
         cac(root.path(), &["theme", "test"]).assert().failure();
-        assert!(!root.path().join("offering").exists());
+        assert!(!root.path().join("dist").exists());
     }
     let root = project();
     fs::remove_file(root.path().join(".cac/themes/portfolio/theme.typ")).unwrap();
@@ -189,7 +193,7 @@ fn failed_render_preserves_every_previous_artifact() {
 #[test]
 fn archive_contains_exact_manifest_bytes_hashes_and_normalized_entries() {
     let root = project();
-    let settings_path = root.path().join("settings.json");
+    let settings_path = settings_file(root.path());
     let mut settings: serde_json::Value =
         serde_json::from_slice(&fs::read(&settings_path).unwrap()).unwrap();
     settings["page"] = serde_json::json!({"paper": "us-letter"});
@@ -199,9 +203,15 @@ fn archive_contains_exact_manifest_bytes_hashes_and_normalized_entries() {
     fs::write(theme.join("assets/日本語/icon.txt"), "Unicode asset").unwrap();
     fs::write(theme.join("fonts/LICENSE.txt"), "Font license").unwrap();
     edit_manifest(root.path(), |m| {
-        m["description"] = "<script>alert(1)</script>\n# Heading".into();
-        m["author"] = "<img src=x onerror=alert(1)> | [Анна]".into();
-        m["license"] = "MIT\n| injected | row |".into();
+        m.insert(
+            "description".into(),
+            "<script>alert(1)</script>\n# Heading".into(),
+        );
+        m.insert(
+            "author".into(),
+            "<img src=x onerror=alert(1)> | [Анна]".into(),
+        );
+        m.insert("license".into(), "MIT\n| injected | row |".into());
     });
     cac(root.path(), &["theme", "pack"])
         .assert()
@@ -261,7 +271,7 @@ fn failed_archive_replacement_cleans_up_temporary_files() {
     fs::create_dir(root.path().join("portfolio.zip")).unwrap();
     let before = fs::read_dir(root.path()).unwrap().count();
     cac(root.path(), &["theme", "pack"]).assert().failure();
-    // The validation phase creates only offering/ at the project root.
+    // The validation phase creates only dist/ at the project root.
     assert_eq!(fs::read_dir(root.path()).unwrap().count(), before + 1);
     assert!(root.path().join("portfolio.zip").is_dir());
 }
@@ -359,7 +369,7 @@ fn invalid_generated_destination_preserves_other_successful_artifacts() {
     let root = project();
     cac(root.path(), &["theme", "pack"]).assert().success();
     let before = artifacts(root.path());
-    let pdf = root.path().join("offering/portfolio.pdf");
+    let pdf = root.path().join("dist/portfolio.pdf");
     fs::remove_file(&pdf).unwrap();
     fs::create_dir(&pdf).unwrap();
     fs::write(
@@ -438,14 +448,10 @@ fn shared_test_keeps_fixture_pdfs_out_of_the_package_inventory() {
         .success();
     assert!(
         root.path()
-            .join("offering/portfolio-shared-complete.pdf")
+            .join("dist/portfolio-shared-complete.pdf")
             .is_file()
     );
-    assert!(
-        root.path()
-            .join("offering/portfolio-shared-long.pdf")
-            .is_file()
-    );
+    assert!(root.path().join("dist/portfolio-shared-long.pdf").is_file());
     let manifest: serde_json::Value = serde_json::from_slice(
         &fs::read(root.path().join(".cac/themes/portfolio/theme.json")).unwrap(),
     )
@@ -481,6 +487,7 @@ fn shared_failure_names_the_fixture_and_preserves_previous_artifacts() {
 #[test]
 fn theme_projects_package_without_version_metadata() {
     let root = project();
+    cac(root.path(), &["theme", "test"]).assert().success();
     let manifest: serde_json::Value = serde_json::from_slice(
         &fs::read(root.path().join(".cac/themes/portfolio/theme.json")).unwrap(),
     )
@@ -495,4 +502,11 @@ fn theme_projects_package_without_version_metadata() {
         0
     );
     cac(root.path(), &["theme", "pack"]).assert().success();
+}
+
+/// The project settings file under `root`, with `.cac/` created so a test
+/// can write it directly.
+fn settings_file(root: &std::path::Path) -> std::path::PathBuf {
+    fs::create_dir_all(root.join(".cac")).unwrap();
+    root.join(".cac/settings.json")
 }

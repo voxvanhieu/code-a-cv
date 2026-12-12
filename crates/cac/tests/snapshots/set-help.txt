@@ -1,0 +1,19 @@
+Change a project setting
+
+Usage: cac set [OPTIONS] <KEY> [VALUE]
+
+Arguments:
+  <KEY>    The setting, like theme or page.margin
+  [VALUE]  The new value
+
+Options:
+      --unset  Remove the setting so its default applies
+  -h, --help   Print help
+
+Keys use dots for nested settings. VALUE is read as JSON when it is a number, true, false, a quoted string, a list or an object, and as text otherwise. The settings are checked before they are written.
+
+Examples:
+  cac set page.paper us-letter
+  cac set typography.font_size 10pt
+  cac set naming Ada_Lovelace
+  cac set naming --unset

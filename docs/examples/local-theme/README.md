@@ -26,4 +26,4 @@ cac theme install classic-blue --local
 ```
 
 The `--local` option installs it under `.cac/themes/`. Select the downloaded
-theme by setting `"theme": "classic-blue"` in the project's `settings.json`.
+theme by setting `"theme": "classic-blue"` in the project's `.cac/settings.json`.

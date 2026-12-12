@@ -1,0 +1,13 @@
+[theme]
+name = "rirekisho"
+description = "A JIS-style 履歴書 form: fixed grid, 和暦 era dates, photo cell, CJK font bundled"
+author = "Code a CV contributors"
+author_url = "https://github.com/voxvanhieu/code-a-cv/graphs/contributors"
+license = "MIT AND OFL-1.1"
+kind = "form"
+
+# 資格・免許. Education and languages are native components; this form
+# draws them with the same rows.
+[components.certifications]
+description = "Certificates and licences, each with the date it was earned"
+render = "components/certifications.typ"
