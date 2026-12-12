@@ -18,6 +18,8 @@ Period: Jan 2023–Present
 Institution: University of London
 Period: Sep 2016–Jun 2020
 
+- Graduated in the top 5% of the class
+
 ## Skills
 
 - Rust, TypeScript, PostgreSQL, and GitHub Actions
