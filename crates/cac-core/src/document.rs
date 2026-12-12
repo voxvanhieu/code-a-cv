@@ -6,8 +6,10 @@ use url::Url;
 use crate::fields::{EntryKindName, core_field};
 use crate::{DatePoint, FieldMap, Period, RichText, SkillLevel};
 
+/// The tags on a section or entry, kept sorted so output is stable.
 pub type TagSet = BTreeSet<String>;
 
+/// A whole CV: the profile at the top and the sections under it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CvDocument {
@@ -16,6 +18,7 @@ pub struct CvDocument {
     pub sections: Vec<Section>,
 }
 
+/// The person the CV is about: name, contact details and the header fields.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Profile {
@@ -76,6 +79,7 @@ impl Profile {
     }
 }
 
+/// A postal address. Every part is optional.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Address {
@@ -91,6 +95,7 @@ pub struct Address {
     pub country: Option<String>,
 }
 
+/// An extra contact line in the header, such as a profile link.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Contact {
@@ -99,6 +104,7 @@ pub struct Contact {
     pub href: Option<Url>,
 }
 
+/// A titled part of the CV, such as Experience, holding its entries.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Section {
@@ -117,6 +123,8 @@ pub struct Section {
     pub tags: TagSet,
 }
 
+/// The component a section renders with. The named kinds are the native
+/// components; `Named` holds a theme's own component name.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum SectionKind {
     Education,
@@ -130,6 +138,8 @@ pub enum SectionKind {
 }
 
 impl SectionKind {
+    /// Whether the kind is a nonempty identifier of letters, numbers, `-`,
+    /// `_` or `.`.
     pub fn is_valid(&self) -> bool {
         let value = self.as_str();
         !value.is_empty()
@@ -138,6 +148,7 @@ impl SectionKind {
                 .all(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.'))
     }
 
+    /// The kind as written in a CV, for example `experience`.
     pub fn as_str(&self) -> &str {
         match self {
             Self::Education => "education",
@@ -178,6 +189,8 @@ impl<'de> Deserialize<'de> for SectionKind {
     }
 }
 
+/// One item in a section: its typed fields, optional body text, open
+/// fields, tags and where it came from in the source.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Entry {
     /// The entry's name for variants to target: `{#acme}` in Markdown.
@@ -209,6 +222,8 @@ impl PartialEq for Entry {
 
 impl Eq for Entry {}
 
+/// The typed fields of an entry. The variant is the entry's kind, written
+/// as `type` in JSON.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum EntryKind {
@@ -224,6 +239,7 @@ pub enum EntryKind {
     Reference(ReferenceEntry),
 }
 
+/// A job or other role at an organization.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExperienceEntry {
@@ -240,6 +256,7 @@ pub struct ExperienceEntry {
     pub highlights: Vec<RichText>,
 }
 
+/// A qualification from a school or other institution.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EducationEntry {
@@ -257,6 +274,7 @@ pub struct EducationEntry {
     pub highlights: Vec<RichText>,
 }
 
+/// A project, with an optional link.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProjectEntry {
@@ -271,6 +289,7 @@ pub struct ProjectEntry {
     pub highlights: Vec<RichText>,
 }
 
+/// A published work, with an optional publisher and link.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PublicationEntry {
@@ -285,6 +304,7 @@ pub struct PublicationEntry {
     pub highlights: Vec<RichText>,
 }
 
+/// A named group of skills, such as Languages: Rust, Go.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SkillGroupEntry {
@@ -293,6 +313,7 @@ pub struct SkillGroupEntry {
     pub skills: Vec<RichText>,
 }
 
+/// An entry with a free heading, for sections no other kind fits.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CustomEntry {
@@ -305,6 +326,7 @@ pub struct CustomEntry {
     pub highlights: Vec<RichText>,
 }
 
+/// An entry that is only text, used by text and prose sections.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TextEntry {
@@ -340,6 +362,8 @@ pub struct ReferenceEntry {
 }
 
 impl EntryKind {
+    /// The entry's main line and, when the kind has one, its second line
+    /// (organization, institution, publisher).
     pub fn heading(&self) -> (&RichText, Option<&RichText>) {
         match self {
             Self::Experience(value) => (&value.role, Some(&value.organization)),
@@ -354,6 +378,7 @@ impl EntryKind {
         }
     }
 
+    /// The entry's period, for kinds that have one.
     pub fn period(&self) -> Option<&Period> {
         match self {
             Self::Experience(value) => value.period.as_ref(),
@@ -365,6 +390,7 @@ impl EntryKind {
         }
     }
 
+    /// The entry's single date, for kinds that have one.
     pub fn date(&self) -> Option<&DatePoint> {
         match self {
             Self::Experience(value) => value.date.as_ref(),
@@ -377,6 +403,8 @@ impl EntryKind {
         }
     }
 
+    /// The entry's bullet points. A skill group's skills count as its
+    /// highlights.
     pub fn highlights(&self) -> &[RichText] {
         match self {
             Self::Experience(value) => &value.highlights,
@@ -483,6 +511,8 @@ impl Entry {
     }
 }
 
+/// Where an entry came from in its source, such as `line 12`. Used only in
+/// messages: it is not serialized and equality ignores it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Origin {
     pub path: String,

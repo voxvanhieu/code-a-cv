@@ -20,8 +20,12 @@ reported diagnostic fail the check, which is useful when enforcing editorial
 rules. Invalid syntax, conflicting fields, and invalid dates must be corrected.
 The check command defaults to `cv.md`; specify the filename for other sources.
 
-Each diagnostic is one line on standard error, in the form
-`warning[CAC301] sections[0].entries[0].highlights[0]: remove first-person pronouns`.
+Each diagnostic is one line on standard error that names the file and line it
+is about, then what to do: `warning[CAC301] cv.md:12: remove first-person
+pronouns`. A diagnostic about an entry points at its `###` heading, one about a
+section at its `##` heading, and both name the section file or variant file the
+part came from. JSON, YAML and TOML CVs name the part instead of a line:
+`warning[CAC204] cv.json sections[1].entries[0]: add at least one concise highlight`.
 Standard output carries only the `--explain` JSON and a final `PASS` or `FAIL`,
 so scripts can read the result without parsing the diagnostics. `FAIL` exits
 with status 1.

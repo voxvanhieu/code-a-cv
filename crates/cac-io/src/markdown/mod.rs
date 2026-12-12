@@ -21,6 +21,8 @@ pub(crate) use write::difference;
 
 pub use write::{MarkdownStyle, to_markdown, to_markdown_checked, to_markdown_with_style};
 
+/// The full starter CV: every section kind, used as the sample a theme
+/// project renders.
 pub const STARTER_MARKDOWN: &str = include_str!("../starter.md");
 /// The short CV `cac new` writes: one example of each common section, so
 /// a new user sees the shape at a glance. The full [`STARTER_MARKDOWN`]
@@ -96,6 +98,17 @@ fn default_entry_kind(kind: &SectionKind) -> &'static str {
 }
 
 pub use cac_core::{component_kind, component_name};
+
+/// The line (1-based) of each level-two section heading, in order: the
+/// line where each of the parsed CV's sections starts, so a tool can point
+/// at `sections[i]` in the source.
+pub fn section_heading_lines(source: &str) -> Result<Vec<usize>, ParseError> {
+    Ok(ast::blocks(source)?
+        .into_iter()
+        .filter(|block| matches!(block.kind, ast::BlockKind::Heading { level: 2, .. }))
+        .map(|block| block.line)
+        .collect())
+}
 
 /// The component a section uses when it names none: the native component
 /// its id names, or `custom`. The title never decides, so a CV reads the
@@ -291,6 +304,7 @@ pub fn parse_markdown_with_info(
     Ok((cv, info))
 }
 
+/// Read a CV written in Markdown.
 pub fn parse_markdown(source: &str) -> Result<CvDocument, ParseError> {
     parse_markdown_with_info(source).map(|(cv, _)| cv)
 }

@@ -583,7 +583,7 @@ fn convert_still_exports_native_json() {
         .unwrap()
         .arg("convert")
         .arg(&input)
-        .args(["--to", "json", "--output"])
+        .args(["--format", "json", "--output"])
         .arg(&output)
         .assert()
         .success();
@@ -640,13 +640,34 @@ fn new_creates_a_project_that_builds_from_any_subfolder() {
 }
 
 #[test]
+fn every_starter_cv_passes_check_with_no_warning() {
+    for format in ["markdown", "yaml", "json", "toml"] {
+        let directory = tempdir().unwrap();
+        Command::cargo_bin("cac")
+            .unwrap()
+            .current_dir(directory.path())
+            .args(["new", "--format", format])
+            .assert()
+            .success();
+        Command::cargo_bin("cac")
+            .unwrap()
+            .current_dir(directory.path())
+            .arg("check")
+            .assert()
+            .success()
+            .stdout("PASS\n")
+            .stderr("");
+    }
+}
+
+#[test]
 fn new_with_a_format_names_the_cv_in_settings() {
     let directory = tempdir().unwrap();
 
     Command::cargo_bin("cac")
         .unwrap()
         .current_dir(directory.path())
-        .args(["new", "--format", "json"])
+        .args(["new", "--input-format", "json"])
         .assert()
         .success()
         .stdout(predicates::str::starts_with("CREATED cv.json\n"))
@@ -985,7 +1006,14 @@ fn check_validates_open_fields_against_a_pack_file() {
 fn convert_reads_structured_data_from_stdin() {
     Command::cargo_bin("cac")
         .unwrap()
-        .args(["convert", "-", "--input-format", "json", "--to", "markdown"])
+        .args([
+            "convert",
+            "-",
+            "--input-format",
+            "json",
+            "--format",
+            "markdown",
+        ])
         .write_stdin(include_str!(
             "../../../docs/examples/structured-formats/cv.json"
         ))
@@ -1006,7 +1034,7 @@ fn convert_writes_only_document_content_to_stdout() {
             .unwrap()
             .arg("convert")
             .arg(&input)
-            .args(["--to", "json"])
+            .args(["--format", "json"])
             .args(output_arguments)
             .assert()
             .success()
@@ -1322,7 +1350,7 @@ fn convert_replaces_an_existing_output_file() {
         .unwrap()
         .arg("convert")
         .arg(&input)
-        .args(["--to", "json", "--output"])
+        .args(["--format", "json", "--output"])
         .arg(&output)
         .assert()
         .success();
@@ -1410,7 +1438,7 @@ fn conversion_failure_preserves_the_existing_destination() {
     fs::write(&path, "existing content").unwrap();
     Command::cargo_bin("cac")
         .unwrap()
-        .args(["convert", "-", "--to", "jsonresume", "-o"])
+        .args(["convert", "-", "--format", "jsonresume", "-o"])
         .arg(&path)
         .write_stdin("# A\n\n## Projects\n\n### Tool\n")
         .assert()
@@ -1876,7 +1904,7 @@ fn theme_use_switches_the_project_theme_and_check_notes_components() {
     .unwrap();
     cac(&project, &["check"]).assert().success().stderr(
         predicates::str::contains(
-            "warning[component] sections[0].entries[0]: entry `Latency` in section `numbers` has field `unit`, which component `metrics` does not read",
+            "warning[component] cv.md:5: entry `Latency` in section `numbers` has field `unit`, which component `metrics` does not read",
         ),
     );
     cac(&project, &["build", "--format", "pdf"])
@@ -1892,4 +1920,125 @@ fn theme_use_switches_the_project_theme_and_check_notes_components() {
             "section `numbers` uses component `metrics`, which theme `classic` does not provide; using `custom` instead",
         ),
     );
+}
+
+#[test]
+fn check_names_the_file_and_line_each_warning_is_about() {
+    let directory = tempdir().unwrap();
+    let cac = |args: &[&str]| {
+        let mut command = Command::cargo_bin("cac").unwrap();
+        command.current_dir(directory.path()).args(args);
+        command
+    };
+    fs::write(settings_file(directory.path()), CLASSIC_SETTINGS).unwrap();
+    fs::write(
+        directory.path().join("cv.md"),
+        "# Ada\nEmail: ada@example.com\n\n## Experience\n\n### Engineer, Example\nPeriod: 2020–2022\n\n## Notes {#notes}\n",
+    )
+    .unwrap();
+    // A variant's section file is named with its own line.
+    fs::create_dir(directory.path().join("backend")).unwrap();
+    fs::write(
+        directory.path().join("backend/talks.md"),
+        "## Talks {.projects}\n\n### Compiler talk\nDate: 2021\n",
+    )
+    .unwrap();
+    cac(&["check"]).assert().success().stderr(window_slashes(
+        "warning[CAC204] cv.md:6: add at least one concise highlight\nwarning[CAC103] cv.md:9: remove the empty section or add an entry\n",
+    ));
+    cac(&["check", "backend"])
+        .assert()
+        .success()
+        .stderr(slashes_contain(
+            "warning[CAC204] backend/talks.md:3: add at least one concise highlight\n",
+        ));
+
+    // A file with no lines to point at names the part inside it instead.
+    cac(&["convert", "cv.md", "--format", "json", "-o", "cv.json"])
+        .assert()
+        .success();
+    cac(&["check", "cv.json"]).assert().success().stderr(
+        "warning[CAC204] cv.json sections[0].entries[0]: add at least one concise highlight\nwarning[CAC103] cv.json sections[1]: remove the empty section or add an entry\n",
+    );
+}
+
+#[test]
+fn theme_test_reads_cv_md_when_the_settings_name_no_root() {
+    let directory = tempdir().unwrap();
+    let cac = |args: &[&str]| {
+        let mut command = Command::cargo_bin("cac").unwrap();
+        command.current_dir(directory.path()).args(args);
+        command
+    };
+    cac(&["new"]).assert().success();
+    let theme = directory.path().join(".cac/themes/mine");
+    fs::create_dir_all(&theme).unwrap();
+    fs::write(
+        theme.join("theme.toml"),
+        "[theme]\nname = \"mine\"\ndescription = \"A test theme\"\nauthor = \"Ada\"\nlicense = \"MIT\"\n",
+    )
+    .unwrap();
+    fs::write(
+        theme.join("theme.typ"),
+        "#let theme = (layout: (family: \"classic\"))\n",
+    )
+    .unwrap();
+    cac(&["theme", "use", "mine"]).assert().success();
+    cac(&["theme", "test"])
+        .assert()
+        .success()
+        .stdout(slashes_contain("TESTED dist/mine.pdf"));
+}
+
+#[test]
+fn theme_test_outside_a_theme_project_says_how_to_start_one() {
+    let directory = tempdir().unwrap();
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .arg("new")
+        .assert()
+        .success();
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .args(["theme", "test"])
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains(
+            "the settings name theme `classic`, which is not in .cac/themes; run `cac theme init NAME` to start one",
+        ));
+}
+
+#[test]
+fn the_0_3_spellings_of_renamed_flags_still_work_with_a_note() {
+    let directory = tempdir().unwrap();
+    let cac = |args: &[&str]| {
+        let mut command = Command::cargo_bin("cac").unwrap();
+        command.current_dir(directory.path()).args(args);
+        command
+    };
+    cac(&["new", "--format", "yaml"])
+        .assert()
+        .success()
+        .stdout(predicates::str::starts_with("CREATED cv.yaml\n"))
+        .stderr(predicates::str::contains(
+            "NOTE `cac new --format` is now `--input-format`",
+        ));
+    cac(&["convert", "cv.yaml", "--to", "json"])
+        .assert()
+        .success()
+        .stdout(predicates::str::contains("\"name\": \"Ada Lovelace\""))
+        .stderr(predicates::str::contains(
+            "NOTE `cac convert --to` is now `--format`",
+        ));
+    cac(&["convert", "cv.yaml", "-f", "toml"])
+        .assert()
+        .success()
+        .stdout(predicates::str::contains("name = \"Ada Lovelace\""))
+        .stderr("");
+    cac(&["convert", "cv.yaml", "--to", "json", "--format", "toml"])
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains("cannot be used with"));
 }

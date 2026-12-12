@@ -1,8 +1,12 @@
+//! Content checks for a CV: the warnings and errors `cac check` reports, such
+//! as a profile with no way to get in touch.
+
 pub mod packs;
 
 use cac_core::{CvDocument, EntryKind};
 use serde::Serialize;
 
+/// How serious a diagnostic is. Errors make `cac check` fail.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Severity {
@@ -10,6 +14,8 @@ pub enum Severity {
     Error,
 }
 
+/// One finding about a CV: a stable code, how serious it is, a message, and
+/// the path of the part it is about, such as `sections[0].entries[2]`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Diagnostic {
     pub code: &'static str,
@@ -18,6 +24,8 @@ pub struct Diagnostic {
     pub path: String,
 }
 
+/// Check a CV's content and return every finding, warnings and errors
+/// together.
 pub fn check_content(cv: &CvDocument) -> Vec<Diagnostic> {
     let mut output = Vec::new();
     if cv.profile.email.is_none()

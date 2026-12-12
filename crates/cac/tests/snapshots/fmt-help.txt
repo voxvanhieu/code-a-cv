@@ -6,10 +6,10 @@ Arguments:
   [INPUT]  Read a CV source; defaults to the project's CV (settings `root`, then cv.md); use - for stdin
 
 Options:
-      --input-format <INPUT_FORMAT>  Set the input format; stdin defaults to markdown [possible values: markdown, yaml, json, toml, jsonresume]
-      --dry-run                      Report whether formatting is needed without writing; fail if changes are needed
-      --style <STYLE>                Choose the Markdown spelling: preserve keeps what the source used, explicit spells every field, compact uses heading and date sugar [default: preserve] [possible values: explicit, compact, preserve]
-  -h, --help                         Print help
+      --input-format <FORMAT>  Set the input format; stdin defaults to markdown [possible values: markdown, yaml, json, toml, jsonresume]
+      --dry-run                Report whether formatting is needed without writing; fail if changes are needed
+      --style <STYLE>          Choose the Markdown spelling: preserve keeps what the source used, explicit spells every field, compact uses heading and date sugar [default: preserve] [possible values: explicit, compact, preserve]
+  -h, --help                   Print help
 
 Examples:
   cac fmt cv.md

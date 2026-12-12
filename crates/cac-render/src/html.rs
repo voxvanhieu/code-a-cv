@@ -6,6 +6,7 @@ use crate::pdf::RenderOptions;
 use crate::style::ResolvedStyle;
 use crate::view::dates::format_event_locale;
 
+/// Render a CV as a standalone HTML page with the default style.
 pub fn render_html(cv: &CvDocument) -> String {
     render_html_for_sheet(cv, &crate::defaults())
 }
@@ -432,7 +433,7 @@ fn css_string(value: &str) -> String {
 fn render_field(label: &str, value: &str, output: &mut String) {
     let _ = write!(
         output,
-        "<div class=\"field\"><span class=\"field-label\">{}</span> {}</div>",
+        "<div class=\"field\"><span class=\"field-label\">{}:</span> {}</div>",
         html_escape::encode_text(label),
         html_escape::encode_text(value)
     );

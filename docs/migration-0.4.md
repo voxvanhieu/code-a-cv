@@ -19,6 +19,11 @@ These changes need a one-time edit; there is no migration command.
 - **Output goes to `dist/`** instead of `offering/`.
 - **`cac new DIR`** starts a project; `init` stays as an alias, and its
   `-o/--output` option is gone.
+- **Two flags are renamed** so that `--format` always means the output
+  format and `--input-format` the CV's source format. `cac new --format
+  yaml` is now `cac new --input-format yaml`, and `cac convert --to json`
+  is now `cac convert --format json` (or `-f json`). The old spellings
+  still work in 0.4 and print a `NOTE`; update scripts before they go.
 - **Section titles no longer decide a section's kind.** A section names
   its component at the end of its heading, like `## Work {.experience}`.
   Without one, the section's id decides, so `## Experience` and

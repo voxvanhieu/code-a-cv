@@ -71,6 +71,8 @@ pub(super) fn parse_section_annotation(
     Ok(())
 }
 
+/// Turn text into an id: lowercase letters and digits, with a single `-`
+/// between words.
 pub fn slugify(value: &str) -> String {
     let mut output = String::new();
     let mut separator = false;
@@ -124,6 +126,8 @@ pub(super) fn parse_period(value: &str) -> Option<Result<Period, String>> {
     }))
 }
 
+/// Read a date as an author writes it: `Present` or `Current`, a year,
+/// `YYYY-MM`, `YYYY-MM-DD`, or a month name and year such as `Mar 2021`.
 pub fn parse_date_point(value: &str) -> Option<DatePoint> {
     if value.eq_ignore_ascii_case("present") || value.eq_ignore_ascii_case("current") {
         return Some(DatePoint::Present);

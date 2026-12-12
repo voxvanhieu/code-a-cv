@@ -105,6 +105,7 @@ impl ColorSpec {
     }
 }
 
+/// Why a style sheet value is not valid.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum StyleContractError {
     #[error(
@@ -338,6 +339,7 @@ impl Display for Paper {
     }
 }
 
+/// How body text lines up: left or justified.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum TextAlign {
@@ -345,6 +347,7 @@ pub enum TextAlign {
     Justified,
 }
 
+/// Where the header sits across the page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum HeaderAlign {
@@ -353,6 +356,7 @@ pub enum HeaderAlign {
     Right,
 }
 
+/// Whether section headings have a rule under them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum RuleStyle {
@@ -360,6 +364,7 @@ pub enum RuleStyle {
     Line,
 }
 
+/// A font weight.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Weight {
@@ -371,6 +376,7 @@ pub enum Weight {
     Black,
 }
 
+/// Whether section headings are written in capitals.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum HeadingTransform {
@@ -439,6 +445,7 @@ pub struct ComponentSpec {
     pub render: String,
 }
 
+/// A theme's name and description as its style sheet gives them.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ThemeMeta {
@@ -582,6 +589,7 @@ pub struct Length {
 }
 
 impl Length {
+    /// A length of `value` in `unit`.
     pub fn new(value: f64, unit: LengthUnit) -> Self {
         Self { value, unit }
     }
@@ -593,6 +601,7 @@ impl Display for Length {
     }
 }
 
+/// A unit a style sheet length can use.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum LengthUnit {
@@ -1061,6 +1070,7 @@ pub fn style_keys_markdown() -> String {
     page
 }
 
+/// The JSON Schema for a style sheet.
 pub fn style_schema_document() -> serde_json::Value {
     schema_document(
         "Code a CV style sheet",

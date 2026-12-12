@@ -19,6 +19,7 @@ pub struct Args {
     input: Option<PathBuf>,
     #[arg(
         long,
+        value_name = "FORMAT",
         value_enum,
         help = "Set the input format; stdin defaults to markdown"
     )]

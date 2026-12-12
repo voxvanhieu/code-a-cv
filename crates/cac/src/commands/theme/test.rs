@@ -63,11 +63,12 @@ fn test_current_with_shared(shared: bool) -> Result<TestedTheme> {
             "theme entrypoint `theme.typ` is missing".into(),
         ));
     }
+    // The sample CV is the settings' `root`, or cv.md as in any project.
     let root = project
         .settings
         .root
         .as_deref()
-        .ok_or_else(|| Error::ThemeProject("settings root is required".into()))?;
+        .unwrap_or(crate::project::DEFAULT_CV);
     let cv = read_cv(&project.root.join(root), None)?;
     let options = cac_render::RenderOptions {
         project_dir: Some(project.root.join(".cac")),
@@ -141,7 +142,10 @@ fn test_current_with_shared(shared: bool) -> Result<TestedTheme> {
     }
     let mut staged = Vec::new();
     for (path, bytes) in &artifacts {
-        let mut file = tempfile::NamedTempFile::new_in(path.parent().unwrap())?;
+        let mut file = tempfile::NamedTempFile::new_in(
+            path.parent()
+                .expect("artifact paths are files joined onto the project root"),
+        )?;
         file.write_all(bytes)?;
         staged.push((file, path));
     }

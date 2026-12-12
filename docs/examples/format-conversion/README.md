@@ -7,7 +7,7 @@ Markdown. The YAML document remains the project root in `.cac/settings.json`, wh
 Convert the source:
 
 ```sh
-cac convert cv.yaml --to markdown -o Ada_Lovelace.md
+cac convert cv.yaml --format markdown -o Ada_Lovelace.md
 ```
 
 Build the converted Markdown document:

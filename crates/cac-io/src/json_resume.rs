@@ -104,6 +104,7 @@ struct JsonSkill {
     keywords: Vec<String>,
 }
 
+/// Read a JSON Resume document into the CV model.
 pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
     let resume: JsonResume = serde_json::from_str(source).map_err(|error| ParseError::Json {
         path: "jsonresume".into(),
@@ -325,6 +326,8 @@ fn json_period(start: Option<String>, end: Option<String>) -> Result<Option<Peri
         .map_err(|error| ParseError::Validation(error.to_string()))
 }
 
+/// Write a CV as a JSON Resume document. Parts JSON Resume has no place for
+/// are dropped; use [`export_json_resume_checked`] to refuse instead.
 pub fn export_json_resume(cv: &CvDocument) -> serde_json::Value {
     let work: Vec<_> = cv
         .sections
@@ -427,6 +430,8 @@ pub fn export_json_resume(cv: &CvDocument) -> serde_json::Value {
     })
 }
 
+/// Write a CV as a JSON Resume document, failing with the first part that
+/// would be lost instead of dropping it.
 pub fn export_json_resume_checked(cv: &CvDocument) -> Result<serde_json::Value, ParseError> {
     crate::validate(cv)?;
     let output = export_json_resume(cv);
@@ -435,8 +440,8 @@ pub fn export_json_resume_checked(cv: &CvDocument) -> Result<serde_json::Value, 
         return Err(ParseError::Validation(format!(
             "JSON Resume conversion cannot preserve {}; use Markdown, JSON, YAML, or TOML instead",
             crate::markdown::difference(
-                &serde_json::to_value(cv).unwrap(),
-                &serde_json::to_value(reparsed).unwrap(),
+                &crate::codec::to_json(cv),
+                &crate::codec::to_json(&reparsed),
                 "cv"
             )
         )));
