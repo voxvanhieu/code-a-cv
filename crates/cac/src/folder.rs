@@ -118,16 +118,17 @@ impl CvFolder {
     /// for `cac check`: sections an `order` leaves out, which go after the
     /// listed ones.
     pub fn load_with_notes(&self, variant: Option<&str>) -> Result<(CvDocument, Vec<String>)> {
-        let (cv, notes, _) = self.load_joined(variant)?;
+        let (cv, notes, _, _) = self.load_joined(variant)?;
         Ok((cv, notes))
     }
 
     /// [`Self::load_with_notes`], plus the `locale` the deepest level's
-    /// front matter declares, which sets how its dates read.
+    /// front matter declares, which sets how its dates read, and where each
+    /// section and entry came from. Each entry's origin reads `file:line`.
     pub fn load_joined(
         &self,
         variant: Option<&str>,
-    ) -> Result<(CvDocument, Vec<String>, Option<String>)> {
+    ) -> Result<(CvDocument, Vec<String>, Option<String>, Locations)> {
         let mut levels = vec![self.dir.clone()];
         if let Some(name) = variant {
             let target = self.variant_dir(name)?;
@@ -191,6 +192,34 @@ impl CvFolder {
                     error: other,
                 },
             })?;
+        let label = |line: usize| {
+            let (source, line) = origins
+                .get(line.saturating_sub(1))
+                .copied()
+                .unwrap_or((0, line));
+            sources.label(source, line)
+        };
+        let mut locations = Locations {
+            file: display(&self.main).display().to_string(),
+            sections: BTreeMap::new(),
+        };
+        // The parser sees one heading per section, so the lists line up.
+        if let Ok(lines) = cac_io::section_heading_lines(&text)
+            && lines.len() == cv.sections.len()
+        {
+            for (section, line) in cv.sections.iter().zip(lines) {
+                locations.sections.insert(section.id.clone(), label(line));
+            }
+        }
+        for entry in cv
+            .sections
+            .iter_mut()
+            .flat_map(|section| &mut section.entries)
+        {
+            if let Some(line) = joined_line(&entry.origin.path) {
+                entry.origin.path = label(line);
+            }
+        }
         for (source, line, key, value) in &assembly.overrides {
             cac_io::replace_profile_field(&mut cv, key, value, *line).map_err(|error| {
                 Error::SourceParse {
@@ -220,7 +249,63 @@ impl CvFolder {
             .map(str::trim)
             .filter(|locale| !locale.is_empty())
             .map(str::to_owned);
-        Ok((cv, notes, locale))
+        Ok((cv, notes, locale, locations))
+    }
+}
+
+/// The line an entry's origin names in the text it was parsed from:
+/// `line 12` is 12.
+fn joined_line(origin: &str) -> Option<usize> {
+    origin.strip_prefix("line ")?.parse().ok()
+}
+
+/// Where a loaded CV's parts came from, for messages that point at them.
+#[derive(Clone, Debug, Default)]
+pub struct Locations {
+    /// The CV file (or `stdin`), for anything no line pins down.
+    pub file: String,
+    /// Each section's heading as `file:line`, by section id. Empty for a
+    /// CV that is not Markdown.
+    pub sections: BTreeMap<String, String>,
+}
+
+impl Locations {
+    /// Where the part a diagnostic path names came from: an entry's
+    /// `file:line`, a section heading's `file:line`, or, where the file
+    /// has no lines to point at (JSON, YAML, TOML, stdin), the file and
+    /// the path inside it: `cv.json sections[1].entries[0]`.
+    pub fn of(&self, cv: &CvDocument, path: &str) -> String {
+        self.line_of(cv, path).unwrap_or_else(|| {
+            if path.starts_with("sections[") {
+                format!("{} {path}", self.file)
+            } else {
+                self.file.clone()
+            }
+        })
+    }
+
+    fn line_of(&self, cv: &CvDocument, path: &str) -> Option<String> {
+        let index = |text: &str, key: &str| -> Option<(usize, usize)> {
+            let rest = text.strip_prefix(key)?.strip_prefix('[')?;
+            let end = rest.find(']')?;
+            Some((rest[..end].parse().ok()?, key.len() + end + 2))
+        };
+        let (section_index, used) = index(path, "sections")?;
+        let section = cv.sections.get(section_index)?;
+        let entry = path[used..]
+            .strip_prefix('.')
+            .and_then(|rest| index(rest, "entries"))
+            .and_then(|(entry_index, _)| section.entries.get(entry_index));
+        if let Some(entry) = entry {
+            let origin = &entry.origin.path;
+            if let Some(line) = joined_line(origin) {
+                return Some(format!("{}:{line}", self.file));
+            }
+            if !origin.is_empty() {
+                return Some(origin.clone());
+            }
+        }
+        self.sections.get(&section.id).cloned()
     }
 }
 
@@ -872,6 +957,8 @@ pub struct Loaded {
     /// The `locale` the CV's front matter declares, which overrides the
     /// settings' `style.locale` for this CV.
     pub locale: Option<String>,
+    /// Where the CV's sections and entries came from, for `cac check`.
+    pub locations: Locations,
 }
 
 /// What a command's CV argument names: nothing (the project's CV), `-`, a
@@ -889,6 +976,10 @@ pub fn load_input(
             variant: None,
             notes: Vec::new(),
             locale: None,
+            locations: Locations {
+                file: "stdin".to_owned(),
+                sections: BTreeMap::new(),
+            },
         }),
         Some(path) if path.is_dir() || names_missing_variant(path) => {
             if !is_markdown(&main, format) {
@@ -934,19 +1025,24 @@ fn load_file(path: &Path, format: Option<CvFormat>) -> Result<Loaded> {
             variant: None,
             notes: Vec::new(),
             locale: None,
+            locations: Locations {
+                file: display(path).display().to_string(),
+                sections: BTreeMap::new(),
+            },
         });
     }
     load_folder(&CvFolder::new(path), None)
 }
 
 fn load_folder(folder: &CvFolder, variant: Option<String>) -> Result<Loaded> {
-    let (cv, notes, locale) = folder.load_joined(variant.as_deref())?;
+    let (cv, notes, locale, locations) = folder.load_joined(variant.as_deref())?;
     Ok(Loaded {
         cv,
         stem: input_stem(&folder.main).to_owned(),
         variant,
         notes,
         locale,
+        locations,
     })
 }
 

@@ -200,7 +200,7 @@ fn variants_drop_order_and_keep_tags() {
         .output()
         .unwrap();
     assert!(String::from_utf8_lossy(&output.stderr).replace('\\', "/").contains(
-        "warning[folder] sections: section `experience` is not in the `order` of backend/cv.md, so it goes after the sections listed there"
+        "warning[folder] cv.md: section `experience` is not in the `order` of backend/cv.md, so it goes after the sections listed there"
     ));
     let full = explain(project.path(), &["backend/full"]);
     assert_eq!(
