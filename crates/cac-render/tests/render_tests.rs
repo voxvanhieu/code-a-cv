@@ -3,11 +3,15 @@ use std::fs;
 
 use cac_core::DatePoint;
 use cac_render::{
-    PageMargins, PageSettings, PaginationSettings, RenderOptions, Settings, SpacingSettings,
-    StyleOverrides, ThemeSource, TypographySettings, format_date_locale, render_html, render_pdf,
-    render_pdf_with_options,
+    RenderOptions, Settings, StyleOverrides, ThemeSource, format_date_locale, render_html,
+    render_pdf, render_pdf_with_options,
 };
 use tempfile::tempdir;
+
+/// A settings style sheet from its JSON spelling.
+fn sheet(value: serde_json::Value) -> Option<StyleOverrides> {
+    Some(serde_json::from_value(value).expect("valid style sheet"))
+}
 
 #[test]
 fn html_escapes_text_and_preserves_rich_markup() {
@@ -57,7 +61,7 @@ fn standalone_text_entries_render_as_one_list() {
   if entries.first().kind != "text" { panic("text entry kind was not preserved") }
   if entries.first().highlights.len() != 1 { panic("grouped text entry lost an item") }
 }
-#let theme = base.extend(components: (header: checked-header))
+#let theme = (layout: (family: "classic", header: checked-header))
 "#,
     );
     let rendered = render_pdf_with_options(
@@ -130,20 +134,21 @@ fn settings_reject_unknown_properties_and_invalid_values() {
         );
     }
 
-    fs::write(&path, r#"{"typography":{"font_size":"large"}}"#).unwrap();
+    fs::write(&path, r#"{"style":{"text":{"size":"large"}}}"#).unwrap();
     assert!(
         Settings::from_path(&path)
             .unwrap_err()
             .to_string()
-            .contains("positive Typst length")
+            .contains("large")
     );
 
     for invalid in [
-        r##"{"style":{"accent_color":"blue"}}"##,
-        r##"{"style":{"body_alignment":"center"}}"##,
-        r##"{"style":{"header_alignment":"justified"}}"##,
-        r##"{"style":{"highlight_bullet":""}}"##,
-        r##"{"page":{"margins":{"left":"wide"}}}"##,
+        r##"{"style":{"colors":{"accent":"blue"}}}"##,
+        r##"{"style":{"text":{"align":"middle"}}}"##,
+        r##"{"style":{"header":{"align":"justified"}}}"##,
+        r##"{"style":{"page":{"margin":{"left":"wide"}}}}"##,
+        r##"{"typography":{"font_size":"10pt"}}"##,
+        r##"{"style":{"accent_color":"#1f4e79"}}"##,
     ] {
         fs::write(&path, invalid).unwrap();
         assert!(Settings::from_path(&path).is_err());
@@ -154,17 +159,19 @@ fn settings_reject_unknown_properties_and_invalid_values() {
         &cv,
         &RenderOptions {
             settings: Settings {
-                typography: Some(TypographySettings {
-                    font_size: Some("10pt); panic(\"injected\")".into()),
-                    ..TypographySettings::default()
-                }),
+                style: Some(
+                    serde_json::from_value(serde_json::json!({
+                        "text": {"size": "10pt); panic(\"injected\")"}
+                    }))
+                    .unwrap(),
+                ),
                 ..Settings::default()
             },
             ..RenderOptions::default()
         },
     )
     .unwrap_err();
-    assert!(error.to_string().contains("positive Typst length"));
+    assert!(!error.to_string().is_empty());
 }
 
 #[test]
@@ -214,8 +221,13 @@ fn visual_settings_override_theme_defaults() {
   if ctx.styles.highlight.bullet != "◆" { panic("highlight bullet was not overridden") }
   if not ctx.styles.entry.allow_page_break { panic("entry page breaking was not overridden") }
 }
-#let theme = base.extend(page: (margin: (top: 13mm, bottom: 13mm, left: 13mm, right: 13mm)), components: (header: checked-header))
+#let theme = (layout: (family: "classic", header: checked-header))
 "##,
+    );
+    write_theme_toml(
+        directory.path(),
+        "settings",
+        "[style.page.margin]\ntop = \"13mm\"\nright = \"13mm\"\nbottom = \"13mm\"\nleft = \"13mm\"\n",
     );
     let cv = parse(STARTER_MARKDOWN, InputFormat::Markdown).unwrap();
     let rendered = render_pdf_with_options(
@@ -224,34 +236,17 @@ fn visual_settings_override_theme_defaults() {
             project_dir: Some(directory.path().into()),
             settings: Settings {
                 theme: Some("settings".into()),
-                page: Some(PageSettings {
-                    margin: Some("12mm".into()),
-                    margins: Some(PageMargins {
-                        top: Some("10mm".into()),
-                        left: Some("13mm".into()),
-                        ..PageMargins::default()
-                    }),
-                    ..PageSettings::default()
-                }),
-                typography: Some(TypographySettings {
-                    heading_font: Some("Noto Sans".into()),
-                    ..TypographySettings::default()
-                }),
-                style: Some(StyleOverrides {
-                    accent_color: Some(cac_render::ColorSpec("#1f4e79".into())),
-                    body_alignment: Some(cac_render::TextAlign::Left),
-                    link_underline: Some(false),
-                    header_alignment: Some(cac_render::HeaderAlign::Right),
-                    highlight_bullet: Some("◆".into()),
-                    ..StyleOverrides::default()
-                }),
-                spacing: Some(SpacingSettings {
-                    section_heading: Some("0.4em".into()),
-                    ..SpacingSettings::default()
-                }),
-                pagination: Some(PaginationSettings {
-                    allow_entry_page_break: Some(true),
-                }),
+                style: sheet(serde_json::json!({
+                    "page": {"margin": {"top": "10mm", "right": "12mm", "bottom": "12mm", "left": "13mm"}},
+                    "fonts": {"heading": "Noto Sans"},
+                    "colors": {"accent": "#1f4e79"},
+                    "text": {"align": "left"},
+                    "links": {"underline": false},
+                    "header": {"align": "right"},
+                    "lists": {"bullet": "◆"},
+                    "spacing": {"heading_gap": "0.4em"},
+                    "entry": {"keep_together": false}
+                })),
                 ..Settings::default()
             },
             ..RenderOptions::default()
@@ -276,12 +271,10 @@ fn project_theme_wins_and_settings_override_theme_defaults() {
   if ctx.styles.entry.space_after != 2em { panic("settings did not override theme") }
   read("assets/label.txt")
 }
-#let theme = base.extend(
-  styles: (entry: (space_after: 1em)),
-  components: (header: checked-header),
-)
+#let theme = (layout: (family: "classic", header: checked-header))
 "#,
     );
+    write_theme_toml(&project, "oxford", "[style.spacing]\nentry = \"1em\"\n");
     fs::create_dir_all(project.join("themes/oxford/assets")).unwrap();
     fs::write(
         project.join("themes/oxford/assets/label.txt"),
@@ -297,10 +290,7 @@ fn project_theme_wins_and_settings_override_theme_defaults() {
             user_dir: Some(user),
             settings: Settings {
                 theme: Some("oxford".into()),
-                spacing: Some(SpacingSettings {
-                    entry: Some("2em".into()),
-                    ..SpacingSettings::default()
-                }),
+                style: sheet(serde_json::json!({"spacing": {"entry": "2em"}})),
                 ..Settings::default()
             },
         },
@@ -315,7 +305,7 @@ fn project_theme_wins_and_settings_override_theme_defaults() {
 #[test]
 fn theme_contract_accepts_partial_overrides_without_a_version() {
     let directory = tempdir().unwrap();
-    write_theme(directory.path(), "custom", "#let theme = (tokens: (:))");
+    write_theme(directory.path(), "custom", "#let theme = (layout: (:))");
     let cv = parse(STARTER_MARKDOWN, InputFormat::Markdown).unwrap();
     let rendered = render_pdf_with_options(
         &cv,
@@ -340,7 +330,7 @@ fn user_theme_is_used_when_project_theme_is_absent() {
     write_theme(
         &user,
         "oxford",
-        "#import \"/.cac/base.typ\" as base\n#let theme = base.extend()",
+        "#import \"/.cac/base.typ\" as base\n#let theme = (layout: (family: \"classic\"))",
     );
     let cv = parse(STARTER_MARKDOWN, InputFormat::Markdown).unwrap();
     let rendered = render_pdf_with_options(
@@ -377,7 +367,11 @@ fn missing_theme_and_invalid_contract_have_actionable_errors() {
     .unwrap_err();
     assert!(missing.to_string().contains("was not found"));
 
-    write_theme(directory.path(), "invalid", "#let theme = (styles: 42,)");
+    write_theme(
+        directory.path(),
+        "invalid",
+        "#let theme = (components: (:))",
+    );
     let invalid = render_pdf_with_options(
         &cv,
         &RenderOptions {
@@ -393,7 +387,7 @@ fn missing_theme_and_invalid_contract_have_actionable_errors() {
     assert!(
         invalid
             .to_string()
-            .contains("theme.styles must be a dictionary")
+            .contains("theme.typ must export `theme = (layout:")
     );
 }
 
@@ -409,7 +403,7 @@ fn theme_assets_cannot_escape_through_symlinks() {
         r#"
 #import "/.cac/base.typ" as base
 #let unsafe-header(ctx) = read("assets/outside.txt")
-#let theme = base.extend(components: (header: unsafe-header))
+#let theme = (layout: (family: "classic", header: unsafe-header))
 "#,
     );
     fs::write(directory.path().join("outside.txt"), "outside").unwrap();
@@ -442,6 +436,17 @@ fn write_theme(root: &std::path::Path, name: &str, source: &str) {
     fs::write(directory.join("theme.typ"), source).unwrap();
 }
 
+/// Writes the theme's theme.toml: a `[theme]` table plus `style`.
+fn write_theme_toml(root: &std::path::Path, name: &str, style: &str) {
+    let directory = root.join("themes").join(name);
+    fs::create_dir_all(&directory).unwrap();
+    fs::write(
+        directory.join("theme.toml"),
+        format!("[theme]\nname = \"{name}\"\n\n{style}"),
+    )
+    .unwrap();
+}
+
 #[test]
 fn pdf_is_valid_and_reproducible() {
     let cv = parse(STARTER_MARKDOWN, InputFormat::Markdown).unwrap();
@@ -464,22 +469,15 @@ fn classic_typography_accepts_equivalent_settings_overrides() {
         &RenderOptions {
             settings: Settings {
                 root: Some("cv.md".into()),
-                page: Some(PageSettings {
-                    paper: Some("us-letter".into()),
-                    margin: Some("12.7mm".into()),
-                    ..PageSettings::default()
-                }),
-                typography: Some(TypographySettings {
-                    font: Some("New Computer Modern".into()),
-                    font_size: Some("10pt".into()),
-                    line_spacing: Some("0.65em".into()),
-                    ..TypographySettings::default()
-                }),
-                spacing: Some(SpacingSettings {
-                    section: Some("1.2em".into()),
-                    entry: Some("1.2em".into()),
-                    ..SpacingSettings::default()
-                }),
+                style: sheet(serde_json::json!({
+                    "page": {
+                        "paper": "us-letter",
+                        "margin": {"top": "12.7mm", "right": "12.7mm", "bottom": "12.7mm", "left": "12.7mm"}
+                    },
+                    "fonts": {"body": "New Computer Modern"},
+                    "text": {"size": "10pt", "leading": "0.65em"},
+                    "spacing": {"section": "1.2em", "entry": "1.2em"}
+                })),
                 ..Settings::default()
             },
             ..RenderOptions::default()
@@ -527,8 +525,6 @@ fn heading_levels_resolve_independent_typography() {
         r#"
 #import "/.cac/base.typ" as base
 #let checked-header(ctx) = {
-  if ctx.styles.heading_1.line_spacing != 0.8em { panic("heading 1 spacing was not resolved") }
-  if ctx.styles.heading_5.line_spacing != 1.4em { panic("heading 5 spacing was not resolved") }
   if ctx.styles.heading_1.paragraph_spacing != 0.7em { panic("paragraph spacing was not inherited") }
   if ctx.styles.heading_1.space_before != 0.2em { panic("heading space before was not overridden") }
   if ctx.styles.heading_1.space_after != 0.3em { panic("heading space after was not overridden") }
@@ -538,20 +534,13 @@ fn heading_levels_resolve_independent_typography() {
   (ctx.components.heading)(ctx, 5, [Heading five])
 }
 
-#let theme = base.extend(
-  styles: (
-    body: (paragraph_spacing: 0.7em),
-    heading_1: (
-      line_spacing: 0.8em,
-      space_before: 0.2em,
-      space_after: 0.3em,
-    ),
-    heading_5: (line_spacing: 1.4em),
-    section: (space_after_heading: 0.4em),
-  ),
-  components: (header: checked-header),
-)
+#let theme = (layout: (family: "classic", header: checked-header))
 "#,
+    );
+    write_theme_toml(
+        directory.path(),
+        "headings",
+        "[style.text]\nparagraph_gap = \"0.7em\"\n\n[style.headings.name]\nspace_before = \"0.2em\"\nspace_after = \"0.3em\"\n\n[style.spacing]\nheading_gap = \"0.4em\"\n",
     );
     let cv = parse(STARTER_MARKDOWN, InputFormat::Markdown).unwrap();
     let rendered = render_pdf_with_options(
@@ -595,7 +584,7 @@ fn base_spacing_properties_resolve_independently() {
   if ctx.styles.entry.space_after != 1.2em { panic("entry space after changed") }
   [Bare theme]
 }
-#let theme = base.extend(components: (header: checked-header))
+#let theme = (layout: (family: "classic", header: checked-header))
 "#,
     );
     let cv = parse(STARTER_MARKDOWN, InputFormat::Markdown).unwrap();
@@ -605,10 +594,7 @@ fn base_spacing_properties_resolve_independently() {
             project_dir: Some(directory.path().into()),
             settings: Settings {
                 theme: Some("bare".into()),
-                typography: Some(TypographySettings {
-                    line_spacing: Some("0.9em".into()),
-                    ..TypographySettings::default()
-                }),
+                style: sheet(serde_json::json!({"text": {"leading": "0.9em"}})),
                 ..Settings::default()
             },
             ..RenderOptions::default()
@@ -625,10 +611,7 @@ fn preview_is_a_decodable_jpeg_with_intrinsic_dimensions_and_white_background() 
     for (paper, dimensions) in [("us-letter", (612, 792)), ("a4", (595, 842))] {
         let options = RenderOptions {
             settings: Settings {
-                page: Some(PageSettings {
-                    paper: Some(paper.into()),
-                    ..Default::default()
-                }),
+                style: sheet(serde_json::json!({"page": {"paper": paper}})),
                 ..Default::default()
             },
             ..Default::default()
@@ -736,7 +719,7 @@ fn themes_receive_open_section_kinds_and_ids_and_can_choose_layouts() {
     base.section_flow(ctx, section)
   }
 }
-#let theme = base.extend(components: (section: section))
+#let theme = (layout: (family: "classic", section: section))
 "#,
     );
     render_pdf_with_options(

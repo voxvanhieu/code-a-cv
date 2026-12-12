@@ -44,25 +44,28 @@ fn set_and_get_change_settings_by_key_and_check_them() {
         .success()
         .stdout("classic\n");
     cac(root)
-        .args(["set", "page.paper", "us-letter"])
+        .args(["set", "style.page.paper", "us-letter"])
         .assert()
         .success()
         .stdout(predicates::str::ends_with("settings.json\n"));
     cac(root).args(["set", "naming", "2024"]).assert().success();
     assert_eq!(
         settings(root),
-        "{\n  \"$schema\": \"settings.schema.json\",\n  \"naming\": \"2024\",\n  \"theme\": \"classic\",\n  \"page\": {\n    \"paper\": \"us-letter\"\n  }\n}\n"
+        "{\n  \"$schema\": \"settings.schema.json\",\n  \"naming\": \"2024\",\n  \"theme\": \"classic\",\n  \"style\": {\n    \"page\": {\n      \"paper\": \"us-letter\"\n    }\n  }\n}\n"
     );
     cac(root)
-        .args(["get", "page"])
+        .args(["get", "style.page"])
         .assert()
         .success()
         .stdout("{\n  \"paper\": \"us-letter\"\n}\n");
     cac(root)
-        .args(["set", "page.paper", "a5"])
+        .args(["set", "style.page.paper", "a5"])
         .assert()
         .failure()
-        .stderr("error: cannot set `page.paper`: invalid `page.paper` value `a5`; expected `a4` or `us-letter`\n");
+        .stderr(predicates::str::starts_with(
+            "error: cannot set `style.page.paper`:",
+        ))
+        .stderr(predicates::str::contains("a5"));
     cac(root)
         .args(["set", "colour", "red"])
         .assert()
@@ -71,10 +74,12 @@ fn set_and_get_change_settings_by_key_and_check_them() {
             "error: `colour` is not a setting; the settings are listed in .cac/settings.schema.json, which `cac schema` writes\n",
         );
     cac(root)
-        .args(["get", "page.papr"])
+        .args(["get", "style.page.papr"])
         .assert()
         .failure()
-        .stderr(predicates::str::contains("`page.papr` is not a setting"));
+        .stderr(predicates::str::contains(
+            "`style.page.papr` is not a setting",
+        ));
     cac(root)
         .args(["get", "document_date"])
         .assert()
@@ -100,7 +105,7 @@ fn set_and_get_change_settings_by_key_and_check_them() {
         .assert()
         .success();
     cac(root)
-        .args(["set", "page.paper", "--unset"])
+        .args(["set", "style.page.paper", "--unset"])
         .assert()
         .success();
     assert_eq!(settings(root), SETTINGS);

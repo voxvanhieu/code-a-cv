@@ -403,8 +403,7 @@ fn theme_project_restricts_install_and_selected_removal() {
 fn version_uses_the_conventional_short_option() {
     let expected = format!("cac {}\n", env!("CARGO_PKG_VERSION"));
 
-    // -v is a hidden alias kept for one release.
-    for option in ["-V", "--version", "-v"] {
+    for option in ["-V", "--version"] {
         Command::cargo_bin("cac")
             .unwrap()
             .arg(option)
@@ -532,11 +531,9 @@ fn schema_creates_updates_and_validates_project_settings() {
         ));
     let generated: serde_json::Value = serde_json::from_slice(&fs::read(&schema).unwrap()).unwrap();
     assert_eq!(generated["type"], "object");
-    assert_eq!(generated["properties"]["page"]["$ref"], "#/$defs/page");
-    assert_eq!(
-        generated["properties"]["typography"]["$ref"],
-        "#/$defs/typography"
-    );
+    assert!(generated["properties"]["style"].is_object());
+    assert!(generated["properties"]["page"].is_null());
+    assert!(generated["properties"]["typography"].is_null());
 
     fs::write(&schema, "stale").unwrap();
     Command::cargo_bin("cac")
@@ -559,7 +556,7 @@ fn schema_creates_updates_and_validates_project_settings() {
 
     fs::write(
         settings_file(directory.path()),
-        r#"{"page":{"paper":"a3"}}"#,
+        r#"{"style":{"page":{"paper":"a3"}}}"#,
     )
     .unwrap();
     Command::cargo_bin("cac")
@@ -569,7 +566,7 @@ fn schema_creates_updates_and_validates_project_settings() {
         .assert()
         .code(1)
         .stdout("")
-        .stderr(predicates::str::contains("expected `a4` or `us-letter`"));
+        .stderr(predicates::str::contains("a3"));
 }
 
 #[test]
@@ -628,15 +625,6 @@ fn new_creates_a_project_that_builds_from_any_subfolder() {
         .stdout(window_slashes("BUILT ../dist/cv.html\n"));
     let html = fs::read_to_string(project.join("dist/cv.html")).unwrap();
     assert!(html.contains("Ada Lovelace"));
-
-    // `init` stays as an alias.
-    Command::cargo_bin("cac")
-        .unwrap()
-        .current_dir(directory.path())
-        .args(["init", "other"])
-        .assert()
-        .success();
-    assert!(directory.path().join("other/.cac/settings.json").is_file());
 }
 
 #[test]
@@ -646,7 +634,7 @@ fn every_starter_cv_passes_check_with_no_warning() {
         Command::cargo_bin("cac")
             .unwrap()
             .current_dir(directory.path())
-            .args(["new", "--format", format])
+            .args(["new", "--input-format", format])
             .assert()
             .success();
         Command::cargo_bin("cac")
@@ -1099,15 +1087,17 @@ fn build_reads_settings_beside_the_cv_and_reports_the_theme() {
     fs::write(&input, CLEAN_MARKDOWN).unwrap();
     fs::write(
         settings_file(directory.path()),
-        r#"{"theme":"compact","page":{"margin":"12mm"}}"#,
+        r#"{"theme":"compact","style":{"page":{"margin":{"top":"12mm"}}}}"#,
     )
     .unwrap();
     fs::write(
         theme.join("theme.typ"),
-        r#"
-#import "/.cac/base.typ" as base
-#let theme = base.extend(page: (margin: 20mm))
-"#,
+        "#let theme = (layout: (family: \"classic\"))\n",
+    )
+    .unwrap();
+    fs::write(
+        theme.join("theme.toml"),
+        "[theme]\nname = \"compact\"\n\n[style.page.margin]\ntop = \"20mm\"\nright = \"20mm\"\nbottom = \"20mm\"\nleft = \"20mm\"\n",
     )
     .unwrap();
 
@@ -1744,7 +1734,7 @@ fn hex_encode(bytes: &[u8]) -> String {
 }
 
 #[test]
-fn legacy_theme_notice_follows_the_exported_value_not_the_source_text() {
+fn a_theme_without_a_layout_fails_with_the_export_it_needs() {
     let directory = tempdir().unwrap();
     fs::write(directory.path().join("cv.md"), CLEAN_MARKDOWN).unwrap();
     let theme = directory.path().join(".cac/themes/probe");
@@ -1754,11 +1744,19 @@ fn legacy_theme_notice_follows_the_exported_value_not_the_source_text() {
         r#"{"root":"cv.md","theme":"probe"}"#,
     )
     .unwrap();
-    let notice = "legacy component themes are deprecated";
-    // A modern theme that only mentions the word in a comment and a string.
+    // A 0.3 component dictionary has no layout and is not rendered.
+    fs::write(theme.join("theme.typ"), "#let theme = (components: (:))\n").unwrap();
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .args(["build", "--format", "pdf"])
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains("theme = (layout:"));
+    // A theme with a layout builds, and no deprecation note remains.
     fs::write(
         theme.join("theme.typ"),
-        "// no components: here\n#let note = \"components: none\"\n#let theme = (layout: (family: \"classic\"))\n",
+        "#let theme = (layout: (family: \"classic\"))\n",
     )
     .unwrap();
     Command::cargo_bin("cac")
@@ -1767,20 +1765,7 @@ fn legacy_theme_notice_follows_the_exported_value_not_the_source_text() {
         .args(["build", "--format", "pdf"])
         .assert()
         .success()
-        .stderr(predicates::str::contains(notice).not());
-    // A 0.3 component theme still gets the notice.
-    fs::write(
-        theme.join("theme.typ"),
-        "#import \"/.cac/base.typ\" as base\n#let theme = base.extend(components: (:))\n",
-    )
-    .unwrap();
-    Command::cargo_bin("cac")
-        .unwrap()
-        .current_dir(directory.path())
-        .args(["build", "--format", "pdf"])
-        .assert()
-        .success()
-        .stderr(predicates::str::contains(notice));
+        .stderr(predicates::str::contains("deprecated").not());
 }
 
 #[test]
@@ -2011,34 +1996,25 @@ fn theme_test_outside_a_theme_project_says_how_to_start_one() {
 }
 
 #[test]
-fn the_0_3_spellings_of_renamed_flags_still_work_with_a_note() {
+fn the_0_3_spellings_are_gone() {
     let directory = tempdir().unwrap();
     let cac = |args: &[&str]| {
         let mut command = Command::cargo_bin("cac").unwrap();
         command.current_dir(directory.path()).args(args);
         command
     };
-    cac(&["new", "--format", "yaml"])
-        .assert()
-        .success()
-        .stdout(predicates::str::starts_with("CREATED cv.yaml\n"))
-        .stderr(predicates::str::contains(
-            "NOTE `cac new --format` is now `--input-format`",
-        ));
-    cac(&["convert", "cv.yaml", "--to", "json"])
-        .assert()
-        .success()
-        .stdout(predicates::str::contains("\"name\": \"Ada Lovelace\""))
-        .stderr(predicates::str::contains(
-            "NOTE `cac convert --to` is now `--format`",
-        ));
+    cac(&["new", "--input-format", "yaml"]).assert().success();
+    for args in [
+        &["init"][..],
+        &["-v"],
+        &["new", "--format", "yaml"],
+        &["convert", "cv.yaml", "--to", "json"],
+    ] {
+        cac(args).assert().failure().code(2);
+    }
     cac(&["convert", "cv.yaml", "-f", "toml"])
         .assert()
         .success()
         .stdout(predicates::str::contains("name = \"Ada Lovelace\""))
         .stderr("");
-    cac(&["convert", "cv.yaml", "--to", "json", "--format", "toml"])
-        .assert()
-        .failure()
-        .stderr(predicates::str::contains("cannot be used with"));
 }

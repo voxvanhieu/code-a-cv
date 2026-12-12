@@ -31,7 +31,7 @@ fn a_theme_accent_shows_up_in_the_html() {
     let cv: cac_core::CvDocument =
         serde_json::from_str(r#"{"profile":{"name":"Ada Lovelace"},"sections":[]}"#).unwrap();
     let settings: Settings =
-        serde_json::from_str(r##"{"style":{"accent_color":"#1f4e79"}}"##).unwrap();
+        serde_json::from_str(r##"{"style":{"colors":{"accent":"#1f4e79"}}}"##).unwrap();
     let resolved = resolved_style_for(&settings, "classic").unwrap();
     let html = render_html_for_sheet(&cv, &resolved);
     assert!(
@@ -59,8 +59,7 @@ fn sheet_locale_drives_the_html_dates() {
 #[test]
 fn resolve_matches_the_layering_the_pdf_uses() {
     // The same layering as the PDF path: family under settings.
-    let settings: Settings =
-        serde_json::from_str(r#"{"typography":{"font_size":"11pt"}}"#).unwrap();
+    let settings: Settings = serde_json::from_str(r#"{"style":{"text":{"size":"11pt"}}}"#).unwrap();
     let resolved = resolved_style_for(&settings, "classic").unwrap();
     assert_eq!(
         resolved.text.size.to_string(),

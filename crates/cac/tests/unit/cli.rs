@@ -103,11 +103,11 @@ fn examples_name_real_commands() {
 }
 
 #[test]
-fn version_flags_and_the_init_alias_parse() {
+fn version_flags_and_new_parse() {
     assert_eq!(error_kind(&["-V"]), ErrorKind::DisplayVersion);
     assert_eq!(error_kind(&["--version"]), ErrorKind::DisplayVersion);
-    assert_eq!(error_kind(&["-v"]), ErrorKind::DisplayVersion);
-    assert!(matches!(parse(&["init"]).unwrap().command, Command::New(_)));
+    assert!(parse(&["-v"]).is_err());
+    assert!(parse(&["init"]).is_err());
     assert!(matches!(
         parse(&["new", "cv"]).unwrap().command,
         Command::New(_)

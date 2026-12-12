@@ -24,7 +24,7 @@ Presentation of dated entries; the layout families read these.
 | Key | Type | Description |
 | --- | --- | --- |
 | `date_position` | DatePosition or null |  |
-| `keep_together` | value | Keep each entry on one page when it fits. The legacy `pagination.allow_entry_page_break` is the inverse of this key. |
+| `keep_together` | value | Keep each entry on one page when it fits. |
 | `subtitle_style` | SubtitleStyle or null |  |
 
 ## `fonts`
@@ -66,7 +66,7 @@ Presentation of dated entries; the layout families read these.
 
 | Key | Type | Description |
 | --- | --- | --- |
-| `margin` | MarginSpecs or null | Per-side margins; the legacy single `page.margin` applies to all sides. |
+| `margin` | MarginSpecs or null | Per-side margins. |
 | `paper` | Paper or null |  |
 
 ## `spacing`
@@ -74,7 +74,7 @@ Presentation of dated entries; the layout families read these.
 | Key | Type | Description |
 | --- | --- | --- |
 | `entry` | LengthSpec or null | Space after each entry. |
-| `heading_gap` | LengthSpec or null | Space between a section heading and its entries (the 0.3 `spacing.section_heading`). |
+| `heading_gap` | LengthSpec or null | Space between a section heading and its entries. |
 | `item` | LengthSpec or null | Space between list items; the default follows the text leading. |
 | `section` | LengthSpec or null | Space above each section block. |
 

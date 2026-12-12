@@ -1,6 +1,6 @@
 Convert a CV to another source format
 
-Usage: cac convert [OPTIONS] <FILE>
+Usage: cac convert [OPTIONS] --format <FORMAT> <FILE>
 
 Arguments:
   <FILE>  Read a CV source file; use - for stdin

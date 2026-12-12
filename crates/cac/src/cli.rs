@@ -15,12 +15,9 @@ use crate::error::Result;
     after_help = "Homepage: https://github.com/voxvanhieu/code-a-cv\nReport bugs: https://github.com/voxvanhieu/code-a-cv/issues"
 )]
 pub struct Cli {
-    // -V is the conventional short flag; -v stays as a hidden alias for
-    // one release so existing scripts keep working.
     #[arg(
         short = 'V',
         long = "version",
-        short_alias = 'v',
         action = ArgAction::Version,
         help = "Print version"
     )]
@@ -31,7 +28,7 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    #[command(about = init::ABOUT, after_help = init::AFTER_HELP, visible_alias = "init")]
+    #[command(about = init::ABOUT, after_help = init::AFTER_HELP)]
     New(init::Args),
     #[command(about = build::ABOUT, after_help = build::AFTER_HELP)]
     Build(build::Args),

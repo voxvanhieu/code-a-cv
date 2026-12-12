@@ -18,7 +18,7 @@ Code a CV helps you manage your CV(s) as Code: version-controlled, tailored per 
 Usage: cac <COMMAND>
 
 Commands:
-  new       Start a CV project: a short starter CV and .cac/settings.json [alias: init]
+  new       Start a CV project: a short starter CV and .cac/settings.json
   build     Validate and render a CV as PDF or HTML
   dev       Build the CV, then build it again whenever a project file changes
   check     Check CV content
@@ -165,7 +165,7 @@ Examples:
 ```text
 Convert a CV to another source format
 
-Usage: cac convert [OPTIONS] <FILE>
+Usage: cac convert [OPTIONS] --format <FORMAT> <FILE>
 
 Arguments:
   <FILE>  Read a CV source file; use - for stdin
@@ -213,7 +213,7 @@ Print a project setting
 Usage: cac get [KEY]
 
 Arguments:
-  [KEY]  The setting, like theme or page.margin
+  [KEY]  The setting, like theme or style.page.paper
 
 Options:
   -h, --help  Print help
@@ -222,7 +222,7 @@ Keys use dots for nested settings. Without a key, prints every setting.
 
 Examples:
   cac get theme
-  cac get page.paper
+  cac get style.page.paper
   cac get
 ```
 
@@ -234,7 +234,7 @@ Change a project setting
 Usage: cac set [OPTIONS] <KEY> [VALUE]
 
 Arguments:
-  <KEY>    The setting, like theme or page.margin
+  <KEY>    The setting, like theme or style.page.paper
   [VALUE]  The new value
 
 Options:
@@ -244,8 +244,8 @@ Options:
 Keys use dots for nested settings. VALUE is read as JSON when it is a number, true, false, a quoted string, a list or an object, and as text otherwise. The settings are checked before they are written.
 
 Examples:
-  cac set page.paper us-letter
-  cac set typography.font_size 10pt
+  cac set style.page.paper us-letter
+  cac set style.text.size 10pt
   cac set naming Ada_Lovelace
   cac set naming --unset
 ```

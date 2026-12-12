@@ -75,9 +75,10 @@ pub fn test_shared_theme(
     }
     let cv = serde_json::from_str(FIXTURES.last().expect("long fixture").1).expect("valid fixture");
     let mut continuation = options.clone();
-    continuation.settings.pagination = Some(crate::PaginationSettings {
-        allow_entry_page_break: Some(true),
-    });
+    continuation.settings.style = Some(
+        serde_json::from_value(serde_json::json!({"entry": {"keep_together": false}}))
+            .expect("valid continuation sheet"),
+    );
     check_fixture(
         "long-breakable",
         &cv,
@@ -88,11 +89,17 @@ pub fn test_shared_theme(
     let cv = serde_json::from_str(FIXTURES[1].1).expect("valid complete fixture");
     let mut overrides = options.clone();
     let settings: crate::Settings = serde_json::from_value(serde_json::json!({
-        "page": {"paper": "a4", "margins": {"top": "20mm", "bottom": "20mm", "left": "22mm", "right": "22mm"}},
-        "typography": {"font": "Libertinus Serif", "heading_font": "DejaVu Sans", "font_size": "11pt", "line_spacing": "0.8em"},
-        "style": {"accent_color": "#385070", "body_alignment": "left", "link_underline": false, "header_alignment": "right", "highlight_bullet": "–"},
-        "spacing": {"list_item": "0.4em", "section": "1.4em", "section_heading": "0.8em", "entry": "1.1em"},
-        "pagination": {"allow_entry_page_break": true}
+        "style": {
+            "page": {"paper": "a4", "margin": {"top": "20mm", "bottom": "20mm", "left": "22mm", "right": "22mm"}},
+            "fonts": {"body": "Libertinus Serif", "heading": "DejaVu Sans"},
+            "text": {"size": "11pt", "leading": "0.8em", "align": "left"},
+            "colors": {"accent": "#385070"},
+            "links": {"underline": false},
+            "header": {"align": "right"},
+            "lists": {"bullet": "–"},
+            "spacing": {"item": "0.4em", "section": "1.4em", "heading_gap": "0.8em", "entry": "1.1em"},
+            "entry": {"keep_together": false}
+        }
     })).expect("valid override fixture");
     overrides.settings = crate::Settings {
         theme: options.settings.theme.clone(),

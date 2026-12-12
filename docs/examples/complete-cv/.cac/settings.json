@@ -3,19 +3,13 @@
   "root": "Ada_Lovelace.md",
   "naming": "Ada_Lovelace_CompleteCV",
   "theme": "classic",
-  "page": {
-    "paper": "a4",
-    "margin": "16mm"
-  },
-  "typography": {
-    "font_size": "9.5pt",
-    "line_spacing": "0.6em"
-  },
-  "spacing": {
-    "section": "1.1em",
-    "entry": "0.9em"
-  },
-  "pagination": {
-    "allow_entry_page_break": false
+  "style": {
+    "page": {
+      "paper": "a4",
+      "margin": { "top": "16mm", "right": "16mm", "bottom": "16mm", "left": "16mm" }
+    },
+    "text": { "size": "9.5pt", "leading": "0.6em" },
+    "spacing": { "section": "1.1em", "entry": "0.9em" },
+    "entry": { "keep_together": true }
   }
 }

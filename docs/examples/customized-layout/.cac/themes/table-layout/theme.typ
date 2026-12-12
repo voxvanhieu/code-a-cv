@@ -20,21 +20,12 @@
   line(length: 100%, stroke: 1pt + ctx.tokens.colors.accent)
 }
 
-#let theme = base.extend(
-  tokens: (
-    fonts: (body: "New Computer Modern", heading: "New Computer Modern"),
-  ),
-  styles: (
-    heading: (color: "accent"),
-    heading_1: (font_size: 24pt),
-    heading_2: (font_size: 12pt),
-    heading_3: (font_size: 10pt),
-    list: (item_spacing: 0.25em),
-    entry: (space_after: 0.7em),
-  ),
-  page: (paper: "a4", margin: 16mm),
-  components: (
-    section: section,
-    section_heading: section-heading,
-  ),
-)
+// Style values (fonts, heading sizes, spacing, page) are in theme.toml.
+// The layout keeps the base entry hooks so entries stay full width.
+#let theme = (layout: (
+  family: "classic",
+  section: section,
+  section_heading: section-heading,
+  entry: base.entry_flow,
+  entry_details: base.entry_details,
+))

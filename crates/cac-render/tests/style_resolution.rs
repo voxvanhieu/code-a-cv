@@ -1,21 +1,18 @@
-//! The S1 acceptance: every .cac/settings.json in docs/examples resolves to the
-//! same style sheet through the legacy shim as its modern spelling would,
-//! deprecated keys carry advisories naming their replacements, and unknown
-//! keys report their path.
+//! Every .cac/settings.json in docs/examples resolves to the style sheet it
+//! spells out, and unknown keys report their path.
 
-use cac_render::{Settings, StyleOverrides, resolve_layered, shim};
+use cac_render::{Settings, StyleOverrides, resolve_layered};
 
 fn resolve_settings(source: &str) -> cac_render::ResolvedStyle {
     let settings = serde_json::from_str::<Settings>(source).expect("settings parse");
-    let shimmed = shim(&settings);
-    resolve_layered(None, &shimmed).expect("resolve").0
+    resolve_layered(None, &settings.style_layer()).expect("resolve")
 }
 
 #[test]
-fn complete_cv_settings_shim_to_the_same_sheet_as_the_new_spelling() {
-    let legacy = std::fs::read_to_string("../../docs/examples/complete-cv/.cac/settings.json")
+fn complete_cv_settings_resolve_to_the_full_sheet() {
+    let example = std::fs::read_to_string("../../docs/examples/complete-cv/.cac/settings.json")
         .expect("example settings");
-    let shimmed = resolve_settings(&legacy);
+    let resolved = resolve_settings(&example);
     let modern = resolve_settings(
         r##"{
             "$schema": ".cac/settings.schema.json",
@@ -37,18 +34,15 @@ fn complete_cv_settings_shim_to_the_same_sheet_as_the_new_spelling() {
             }
         }"##,
     );
-    assert_eq!(
-        shimmed, modern,
-        "the shim must land on the modern spelling's sheet"
-    );
+    assert_eq!(resolved, modern);
 }
 
 #[test]
-fn customized_layout_settings_shim_to_the_same_sheet_as_the_new_spelling() {
-    let legacy =
+fn customized_layout_settings_resolve_to_the_full_sheet() {
+    let example =
         std::fs::read_to_string("../../docs/examples/customized-layout/.cac/settings.json")
             .expect("example settings");
-    let shimmed = resolve_settings(&legacy);
+    let resolved = resolve_settings(&example);
     let modern = resolve_settings(
         r##"{
             "$schema": ".cac/settings.schema.json",
@@ -64,10 +58,7 @@ fn customized_layout_settings_shim_to_the_same_sheet_as_the_new_spelling() {
             }
         }"##,
     );
-    assert_eq!(
-        shimmed, modern,
-        "the shim must land on the modern spelling's sheet"
-    );
+    assert_eq!(resolved, modern);
 }
 
 #[test]
@@ -93,45 +84,11 @@ fn plain_examples_resolve_to_the_defaults() {
 }
 
 #[test]
-fn deprecated_keys_carry_advisories_naming_their_replacement() {
-    let settings = serde_json::from_str::<Settings>(
-        r##"{"typography":{"font_size":"10pt"},"style":{"accent_color":"#1f4e79"}}"##,
-    )
-    .unwrap();
-    let shimmed = shim(&settings);
-    assert!(
-        shimmed.warnings.iter().any(
-            |warning| warning.contains("typography.font_size") && warning.contains("text.size")
-        )
-    );
-    assert!(
-        shimmed
-            .warnings
-            .iter()
-            .any(|warning| warning.contains("style.accent_color")
-                && warning.contains("colors.accent"))
-    );
-}
-
-#[test]
 fn an_unknown_style_key_reports_its_path() {
     let error = serde_json::from_str::<StyleOverrides>(r##"{"spacing": {"gutter": "1em"}}"##)
         .expect_err("unknown keys are errors")
         .to_string();
     assert!(error.contains("gutter"), "{error}");
-}
-
-#[test]
-fn the_new_spelling_wins_over_a_deprecated_leaf() {
-    let settings = serde_json::from_str::<Settings>(
-        r##"{"style": {"accent_color": "#111111", "colors": {"accent": "#222222"}}}"##,
-    )
-    .unwrap();
-    let shimmed = shim(&settings);
-    let shim = cac_render::shim(&settings);
-    let _ = shim;
-    let resolved = resolve_layered(None, &shimmed).unwrap().0;
-    assert_eq!(resolved.colors.accent, "#222222", "the modern group wins");
 }
 
 #[test]

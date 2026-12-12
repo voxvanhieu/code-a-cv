@@ -3,20 +3,14 @@
   "root": "cv.yaml",
   "naming": "Ada_Lovelace_CustomizedLayout",
   "theme": "table-layout",
-  "page": {
-    "paper": "a4",
-    "margin": "16mm"
-  },
-  "typography": {
-    "font_size": "9.5pt"
-  },
   "style": {
-    "accent_color": "#1f4e79",
-    "body_alignment": "left",
-    "header_alignment": "left"
-  },
-  "spacing": {
-    "section": "1.2em",
-    "section_heading": "0.5em"
+    "page": {
+      "paper": "a4",
+      "margin": { "top": "16mm", "right": "16mm", "bottom": "16mm", "left": "16mm" }
+    },
+    "colors": { "accent": "#1f4e79" },
+    "text": { "size": "9.5pt", "align": "left" },
+    "header": { "align": "left" },
+    "spacing": { "section": "1.2em", "heading_gap": "0.5em" }
   }
 }

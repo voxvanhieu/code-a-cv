@@ -53,25 +53,11 @@ pub struct Args {
         help = "Set the CV source format"
     )]
     input_format: Format,
-    /// The 0.3 spelling of `--input-format`, kept for one release.
-    #[arg(
-        long = "format",
-        value_enum,
-        hide = true,
-        conflicts_with = "input_format"
-    )]
-    format: Option<Format>,
     #[arg(long, help = "Replace an existing CV and settings")]
     force: bool,
 }
 
-pub fn run(mut args: Args) -> Result<()> {
-    if let Some(format) = args.format {
-        eprintln!(
-            "NOTE `cac new --format` is now `--input-format`; the old spelling goes in a later release"
-        );
-        args.input_format = format;
-    }
+pub fn run(args: Args) -> Result<()> {
     let root = args.directory;
     let file_name = args.input_format.file_name();
     let cv_path = root.join(file_name);

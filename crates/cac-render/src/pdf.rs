@@ -6,12 +6,10 @@ use cac_core::CvDocument;
 use image::ImageEncoder as _;
 use thiserror::Error;
 use typst::diag::{FileError, FileResult, Severity, SourceDiagnostic};
-use typst::foundations::{Bytes, Datetime, Duration, Label, Selector, Smart, Value};
-use typst::introspection::{Introspector as _, MetadataElem};
+use typst::foundations::{Bytes, Datetime, Duration, Smart};
 use typst::syntax::{DiagSpan, FileId, RootedPath, Source, VirtualPath, VirtualRoot};
 use typst::text::{Font, FontBook};
 use typst::utils::LazyHash;
-use typst::utils::PicoStr;
 use typst::{Library, LibraryExt, World, WorldExt as _};
 use typst_kit::fonts::{FontStore, embedded};
 use typst_layout::PagedDocument;
@@ -32,9 +30,6 @@ const MAIN_TYP: &str = MAIN_TYP_SOURCE;
 const BASE_TYP: &str = BASE_TYP_SOURCE;
 const STYLE_TYP: &str = STYLE_TYP_SOURCE;
 const LAYOUT_TYP: &str = LAYOUT_TYP_SOURCE;
-/// Evaluates only the theme module and records whether it is a 0.3
-/// component theme, for [`theme_exports_components`].
-const PROBE_TYP: &str = "#import \"/.cac/theme.typ\": theme\n#metadata(type(theme) == dictionary and \"components\" in theme and \"layout\" not in theme) <cac-legacy-components>\n";
 const CLASSIC_TYP: &str = include_str!("typst/themes/classic.typ");
 
 /// The themes built into `cac`, available without installing anything.
@@ -166,15 +161,8 @@ fn prepare(cv: &CvDocument, options: &RenderOptions) -> Result<Prepared, RenderE
     render_settings.naming = None;
     render_settings.theme = None;
     render_settings.theme_project = None;
-    let shimmed = crate::style::legacy::shim(&render_settings);
-    let theme_uses_components = theme_exports_components(&resolved, &render_settings, options)?;
-    if theme_uses_components {
-        eprintln!(
-            "NOTE legacy component themes are deprecated; migrate to layout hooks or theme.toml"
-        );
-    }
-    let family = (theme_name == "classic" && !theme_uses_components)
-        .then(crate::style::legacy::classic_family);
+    let settings_layer = render_settings.style_layer();
+    let family = (theme_name == "classic").then(crate::style::classic_family);
     // The theme layer: the family's values, then the theme's own
     // `[style]`; the user's settings still win over both.
     let theme_layer = match (family, manifest.as_ref()) {
@@ -184,13 +172,10 @@ fn prepare(cv: &CvDocument, options: &RenderOptions) -> Result<Prepared, RenderE
         )),
         (family, None) => family,
     };
-    let (style_sheet, advisories) =
-        crate::style::resolve::resolve_layered(theme_layer.as_ref(), &shimmed).map_err(
-            |error| RenderError::Settings(crate::settings::SettingsError::Style(error.to_string())),
-        )?;
-    for advisory in &advisories {
-        eprintln!("NOTE {}", advisory.message);
-    }
+    let style_sheet = crate::style::resolve::resolve_layered(theme_layer.as_ref(), &settings_layer)
+        .map_err(|error| {
+            RenderError::Settings(crate::settings::SettingsError::Style(error.to_string()))
+        })?;
     let assets = collect_assets(
         cv.profile.photo.as_deref(),
         project_root(options).as_deref(),
@@ -205,7 +190,7 @@ fn prepare(cv: &CvDocument, options: &RenderOptions) -> Result<Prepared, RenderE
             // Sparse: only the keys settings set, with lengths already in
             // the (value, unit) form the bridge reads. Unset keys must not
             // clobber the family values beneath them.
-            settings_style: serde_json::to_vec(&renderer_style_json(&shimmed.style))?,
+            settings_style: serde_json::to_vec(&renderer_style_json(&settings_layer))?,
             document_date: document_date_json(&render_settings),
             components: crate::theme::component_registry(&components),
         },
@@ -344,46 +329,6 @@ pub fn render_pdf_and_preview_with_options(
     ))
 }
 
-/// Whether the theme's exported dictionary is a 0.3 component theme
-/// (`components` without `layout`). Decided from the evaluated value, not
-/// the source text, so a comment or string that mentions `components:`
-/// changes nothing. Only themes on disk can be legacy.
-fn theme_exports_components(
-    resolved: &ResolvedTheme,
-    settings: &Settings,
-    options: &RenderOptions,
-) -> Result<bool, RenderError> {
-    if resolved.directory.is_none() {
-        return Ok(false);
-    }
-    let mut world = CacWorld::new(
-        WorldInputs {
-            json: b"{}".to_vec(),
-            settings: b"{}".to_vec(),
-            style: b"{}".to_vec(),
-            settings_style: b"{}".to_vec(),
-            document_date: "null".into(),
-            components: crate::theme::component_registry(&Default::default()),
-        },
-        settings,
-        resolved,
-        Default::default(),
-        options.project_dir.clone(),
-    )?;
-    world.main_source = Source::new(world.main, PROBE_TYP.into());
-    // A theme that fails to evaluate is reported by the real compile.
-    let Ok(document) = typst::compile::<PagedDocument>(&world).output else {
-        return Ok(false);
-    };
-    let label = Label::new(PicoStr::intern("cac-legacy-components")).expect("valid label");
-    Ok(document
-        .introspector()
-        .query(&Selector::Label(label))
-        .iter()
-        .filter_map(|content| content.to_packed::<MetadataElem>())
-        .any(|metadata| metadata.value == Value::Bool(true)))
-}
-
 /// `" in a/, b/ or the built-in themes"` for the not-found message.
 fn searched_list(searched: &[PathBuf]) -> String {
     let mut places: Vec<String> = searched
@@ -463,8 +408,7 @@ pub fn style_sheet_json(settings: &Settings, theme_name: &str) -> Result<String,
 /// The sparse settings layer JSON (`/.cac/settings-style.json`), with
 /// lengths already in the (value, unit) form the bridge reads.
 pub fn settings_style_json(settings: &Settings) -> Result<String, SettingsError> {
-    let shimmed = crate::style::legacy::shim(settings);
-    serde_json::to_vec(&renderer_style_json(&shimmed.style))
+    serde_json::to_vec(&renderer_style_json(&settings.style_layer()))
         .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
         .map_err(|error| SettingsError::Style(error.to_string()))
 }

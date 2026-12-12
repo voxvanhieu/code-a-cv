@@ -18,7 +18,7 @@ An explicit filename selects that source, and a variant name or folder
 (`cac build backend`) builds that variant; `cac build --all` builds the CV and
 every variant. See [CV folders and variants](cv-folders.md). Output defaults to the project's `dist/`;
 existing artifacts with the same names are replaced. HTML uses the HTML renderer;
-Typst theme layouts and PDF typography settings apply to PDF output.
+Typst theme layouts apply to PDF output; the `style` settings apply to both.
 
 ## Rebuild while you edit
 
@@ -37,8 +37,10 @@ Settings live in `.cac/settings.json`. `cac new` creates it. For example:
   "root": "cv.md",
   "naming": "Ada_Lovelace_Engineering",
   "theme": "classic",
-  "page": { "paper": "a4", "margin": "16mm" },
-  "typography": { "font_size": "9.5pt" }
+  "style": {
+    "page": { "paper": "a4" },
+    "text": { "size": "9.5pt" }
+  }
 }
 ```
 
@@ -51,13 +53,14 @@ nested settings. `cac set` checks the result before writing it:
 
 ```sh
 cac get theme
-cac set page.paper us-letter
-cac set typography.font_size 10pt
+cac set style.page.paper us-letter
+cac set style.text.size 10pt
 cac set naming --unset
 ```
 
 `cac new` and `cac build` refresh `.cac/settings.schema.json` for editor
-completion and validation. Use that schema to explore supported settings.
+completion and validation. Use that schema to explore supported settings. The [style-key reference](../reference/style-keys.md) lists every `style`
+key.
 Pass `--settings path/to/.cac/settings.json` to select a settings file explicitly.
 
 A `settings.json` beside the CV is from before 0.4. cac stops with a message

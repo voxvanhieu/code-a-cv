@@ -27,13 +27,9 @@ pub struct Args {
         long = "format",
         value_name = "FORMAT",
         value_enum,
-        required_unless_present = "to",
         help = "Set the output format"
     )]
-    format: Option<CvFormat>,
-    /// The 0.3 spelling of `--format`, kept for one release.
-    #[arg(long, value_enum, hide = true, conflicts_with = "format")]
-    to: Option<CvFormat>,
+    format: CvFormat,
     #[arg(
         short,
         long,
@@ -45,17 +41,7 @@ pub struct Args {
 
 pub fn run(args: Args) -> Result<()> {
     let cv = read_cv(&args.input, args.input_format)?;
-    let format = match (args.format, args.to) {
-        (Some(format), _) => format,
-        (None, Some(format)) => {
-            eprintln!(
-                "NOTE `cac convert --to` is now `--format`; the old spelling goes in a later release"
-            );
-            format
-        }
-        (None, None) => unreachable!("clap requires --format or --to"),
-    };
-    let content = match format {
+    let content = match args.format {
         CvFormat::Markdown => to_markdown_checked(&cv)?,
         CvFormat::Yaml => serde_yaml_ng::to_string(&cv)?,
         CvFormat::Json => serde_json::to_string_pretty(&cv)?,

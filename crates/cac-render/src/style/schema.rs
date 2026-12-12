@@ -153,18 +153,6 @@ pub struct StyleOverrides {
     /// (`en`, `de`, `fr`, `vi`, `ja` today).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locale: Option<String>,
-    // Deprecated 0.3 spellings, accepted for one minor release and mapped
-    // to their sheet keys by the legacy shim.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub accent_color: Option<ColorSpec>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub body_alignment: Option<TextAlign>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub header_alignment: Option<HeaderAlign>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub link_underline: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub highlight_bullet: Option<String>,
 }
 
 impl StyleOverrides {
@@ -181,62 +169,76 @@ impl StyleOverrides {
             && self.links.is_none()
             && self.entry.is_none()
             && self.locale.is_none()
-            && self.accent_color.is_none()
-            && self.body_alignment.is_none()
-            && self.header_alignment.is_none()
-            && self.link_underline.is_none()
-            && self.highlight_bullet.is_none()
     }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PageStyles {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub paper: Option<Paper>,
-    /// Per-side margins; the legacy single `page.margin` applies to all sides.
+    /// Per-side margins.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub margin: Option<MarginSpecs>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct MarginSpecs {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub top: Option<LengthSpec>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub right: Option<LengthSpec>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub bottom: Option<LengthSpec>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub left: Option<LengthSpec>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct FontSpecs {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub body: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub heading: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub mono: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ColorOverrides {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub text: Option<ColorSpec>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub muted: Option<ColorSpec>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub accent: Option<ColorSpec>,
     /// Color of section heading rules and the header rule; defaults to `accent`.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub rule: Option<ColorSpec>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct TextStyles {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub size: Option<LengthSpec>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub leading: Option<LengthSpec>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub paragraph_gap: Option<LengthSpec>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub align: Option<TextAlign>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct HeaderStyles {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub align: Option<HeaderAlign>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub rule: Option<RuleStyle>,
 }
 
@@ -244,10 +246,13 @@ pub struct HeaderStyles {
 #[serde(default, deny_unknown_fields)]
 pub struct HeadingStyles {
     /// The profile name heading (heading level 1 today).
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<HeadingSlot>,
     /// Section titles (heading level 2 today).
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub section: Option<SectionHeadingSlot>,
     /// Entry titles (heading level 3 today).
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub entry: Option<HeadingSlot>,
 }
 
@@ -255,23 +260,35 @@ pub struct HeadingStyles {
 #[serde(default, deny_unknown_fields)]
 pub struct HeadingSlot {
     /// `None` inherits the body text size.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub size: Option<LengthSpec>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub weight: Option<Weight>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<ColorSpec>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub space_before: Option<LengthSpec>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub space_after: Option<LengthSpec>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct SectionHeadingSlot {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub size: Option<LengthSpec>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub weight: Option<Weight>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<ColorSpec>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub transform: Option<HeadingTransform>,
     /// Rule drawn under section titles; the color comes from `colors.rule`.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub rule: Option<RuleStyle>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub space_before: Option<LengthSpec>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub space_after: Option<LengthSpec>,
 }
 
@@ -279,25 +296,30 @@ pub struct SectionHeadingSlot {
 #[serde(default, deny_unknown_fields)]
 pub struct SpacingStyles {
     /// Space above each section block.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub section: Option<LengthSpec>,
-    /// Space between a section heading and its entries (the 0.3
-    /// `spacing.section_heading`).
+    /// Space between a section heading and its entries.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub heading_gap: Option<LengthSpec>,
     /// Space after each entry.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub entry: Option<LengthSpec>,
     /// Space between list items; the default follows the text leading.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub item: Option<LengthSpec>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ListStyles {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub bullet: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct LinkStyles {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub underline: Option<bool>,
 }
 
@@ -305,10 +327,12 @@ pub struct LinkStyles {
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct EntryStyles {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub date_position: Option<DatePosition>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub subtitle_style: Option<SubtitleStyle>,
-    /// Keep each entry on one page when it fits. The legacy
-    /// `pagination.allow_entry_page_break` is the inverse of this key.
+    /// Keep each entry on one page when it fits.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub keep_together: Option<bool>,
 }
 
@@ -836,132 +860,6 @@ impl ColorSpecs {
 }
 
 // ---------------------------------------------------------------------------
-// Legacy key mapping
-// ---------------------------------------------------------------------------
-
-/// One old settings key and the new style-sheet key that replaces it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LegacyKeyMap {
-    /// The old `settings.json` key path, for example `typography.font_size`.
-    pub old: &'static str,
-    /// The new style-sheet key path, for example `text.size`.
-    pub new: &'static str,
-    /// Extra mapping rules a reader must know (`inverted` flips booleans,
-    /// `all-sides` applies one margin to every side).
-    pub note: &'static str,
-}
-
-/// Every legacy settings key that carries style. Project keys (`root`,
-/// `naming`, `theme`, `themeProject`) are not style and stay where they are.
-pub static LEGACY_SETTINGS_MAP: &[LegacyKeyMap] = &[
-    LegacyKeyMap {
-        old: "page.paper",
-        new: "page.paper",
-        note: "",
-    },
-    LegacyKeyMap {
-        old: "page.margin",
-        new: "page.margin",
-        note: "all-sides",
-    },
-    LegacyKeyMap {
-        old: "page.margins.top",
-        new: "page.margin.top",
-        note: "",
-    },
-    LegacyKeyMap {
-        old: "page.margins.bottom",
-        new: "page.margin.bottom",
-        note: "",
-    },
-    LegacyKeyMap {
-        old: "page.margins.left",
-        new: "page.margin.left",
-        note: "",
-    },
-    LegacyKeyMap {
-        old: "page.margins.right",
-        new: "page.margin.right",
-        note: "",
-    },
-    LegacyKeyMap {
-        old: "typography.font",
-        new: "fonts.body",
-        note: "",
-    },
-    LegacyKeyMap {
-        old: "typography.heading_font",
-        new: "fonts.heading",
-        note: "",
-    },
-    LegacyKeyMap {
-        old: "typography.font_size",
-        new: "text.size",
-        note: "",
-    },
-    LegacyKeyMap {
-        old: "typography.line_spacing",
-        new: "text.leading",
-        note: "",
-    },
-    LegacyKeyMap {
-        old: "style.accent_color",
-        new: "colors.accent",
-        note: "",
-    },
-    LegacyKeyMap {
-        old: "style.body_alignment",
-        new: "text.align",
-        note: "",
-    },
-    LegacyKeyMap {
-        old: "style.header_alignment",
-        new: "header.align",
-        note: "",
-    },
-    LegacyKeyMap {
-        old: "style.link_underline",
-        new: "links.underline",
-        note: "",
-    },
-    LegacyKeyMap {
-        old: "style.highlight_bullet",
-        new: "lists.bullet",
-        note: "",
-    },
-    LegacyKeyMap {
-        old: "spacing.list_item",
-        new: "spacing.item",
-        note: "",
-    },
-    LegacyKeyMap {
-        old: "spacing.section",
-        new: "spacing.section",
-        note: "",
-    },
-    LegacyKeyMap {
-        old: "spacing.section_heading",
-        new: "headings.section.space_after",
-        note: "",
-    },
-    LegacyKeyMap {
-        old: "spacing.entry",
-        new: "spacing.entry",
-        note: "",
-    },
-    LegacyKeyMap {
-        old: "pagination.allow_entry_page_break",
-        new: "entry.keep_together",
-        note: "inverted",
-    },
-];
-
-/// Look up the mapping for a legacy settings key.
-pub fn legacy_key(old: &str) -> Option<&'static LegacyKeyMap> {
-    LEGACY_SETTINGS_MAP.iter().find(|entry| entry.old == old)
-}
-
-// ---------------------------------------------------------------------------
 // Schema documents
 // ---------------------------------------------------------------------------
 
@@ -1019,9 +917,8 @@ pub fn style_keys_markdown() -> String {
         let Some(def) = defs.get(reference) else {
             continue;
         };
-        // A top-level scalar shortcut (accent_color, body_alignment) is a
-        // reference to a scalar type, not a group with keys; the groups
-        // are what carry tables.
+        // A top-level scalar (locale) is not a group with keys; the
+        // groups are what carry tables.
         if def
             .get("properties")
             .and_then(|p| p.as_object())

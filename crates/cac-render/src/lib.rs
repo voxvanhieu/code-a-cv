@@ -20,10 +20,7 @@ pub use pdf::{
     embedded_theme_source, render_pdf, render_pdf_and_preview_with_options,
     render_pdf_with_options, test_pdf_text,
 };
-pub use settings::{
-    DEFAULT_THEME, PageMargins, PageSettings, PaginationSettings, Settings, SettingsError,
-    SpacingSettings, TypographySettings, settings_schema, validate_theme_name,
-};
+pub use settings::{DEFAULT_THEME, Settings, SettingsError, settings_schema, validate_theme_name};
 
 pub use theme::{
     ComponentNote, EMPTY_COMPONENT_REGISTRY, THEME_MANIFEST, ThemeInfo, component_notes,
@@ -35,9 +32,8 @@ pub use shared::{SharedThemeArtifact, SharedThemeError, test_shared_theme};
 pub use style::schema::{ComponentSpec, ThemeManifest, ThemeMeta};
 pub use style::{
     ColorSpec, HeaderAlign, HeadingTransform, Length, LengthUnit, ResolvedStyle, RuleStyle,
-    ShimmedSettings, StyleContractError, StyleOverrides, TextAlign, Weight, classic_family,
-    defaults, resolve_layered, resolved_style_for, shim, style_schema_document,
-    theme_schema_document,
+    StyleContractError, StyleOverrides, TextAlign, Weight, classic_family, defaults,
+    resolve_layered, resolved_style_for, style_schema_document, theme_schema_document,
 };
 // The two-layer fold; the module and the function share a name, so the
 // function takes its own path.

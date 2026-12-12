@@ -329,8 +329,7 @@ pub fn resolved_style_with_theme(
         Err(RenderError::ThemeNotFound { .. }) => None,
         Err(error) => return Err(error),
     };
-    let shimmed = crate::style::legacy::shim(&settings);
-    let family = (name == "classic").then(crate::style::legacy::classic_family);
+    let family = (name == "classic").then(crate::style::classic_family);
     let layer = match (family, manifest) {
         (family, Some(manifest)) => Some(crate::style::resolve::overlay(
             &family.unwrap_or_default(),
@@ -338,8 +337,7 @@ pub fn resolved_style_with_theme(
         )),
         (family, None) => family,
     };
-    crate::style::resolve::resolve_layered(layer.as_ref(), &shimmed)
-        .map(|(sheet, _)| sheet)
+    crate::style::resolve::resolve_layered(layer.as_ref(), &settings.style_layer())
         .map_err(|error| RenderError::Settings(crate::SettingsError::Style(error.to_string())))
 }
 

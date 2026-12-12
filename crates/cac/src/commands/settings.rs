@@ -11,19 +11,25 @@ use crate::project::Project;
 use crate::source::{display, print_result};
 
 pub const GET_ABOUT: &str = "Print a project setting";
-pub const GET_AFTER_HELP: &str = "Keys use dots for nested settings. Without a key, prints every setting.\n\nExamples:\n  cac get theme\n  cac get page.paper\n  cac get";
+pub const GET_AFTER_HELP: &str = "Keys use dots for nested settings. Without a key, prints every setting.\n\nExamples:\n  cac get theme\n  cac get style.page.paper\n  cac get";
 pub const SET_ABOUT: &str = "Change a project setting";
-pub const SET_AFTER_HELP: &str = "Keys use dots for nested settings. VALUE is read as JSON when it is a number, true, false, a quoted string, a list or an object, and as text otherwise. The settings are checked before they are written.\n\nExamples:\n  cac set page.paper us-letter\n  cac set typography.font_size 10pt\n  cac set naming Ada_Lovelace\n  cac set naming --unset";
+pub const SET_AFTER_HELP: &str = "Keys use dots for nested settings. VALUE is read as JSON when it is a number, true, false, a quoted string, a list or an object, and as text otherwise. The settings are checked before they are written.\n\nExamples:\n  cac set style.page.paper us-letter\n  cac set style.text.size 10pt\n  cac set naming Ada_Lovelace\n  cac set naming --unset";
 
 #[derive(ClapArgs)]
 pub struct GetArgs {
-    #[arg(value_name = "KEY", help = "The setting, like theme or page.margin")]
+    #[arg(
+        value_name = "KEY",
+        help = "The setting, like theme or style.page.paper"
+    )]
     key: Option<String>,
 }
 
 #[derive(ClapArgs)]
 pub struct SetArgs {
-    #[arg(value_name = "KEY", help = "The setting, like theme or page.margin")]
+    #[arg(
+        value_name = "KEY",
+        help = "The setting, like theme or style.page.paper"
+    )]
     key: String,
     #[arg(
         value_name = "VALUE",
@@ -298,19 +304,22 @@ mod tests {
             "root",
             "naming",
             "document_date",
-            "page",
-            "page.paper",
-            "page.margins.top",
-            "typography.font_size",
             "style",
+            "style.page",
+            "style.page.paper",
+            "style.page.margin.top",
+            "style.text.size",
             "style.colors.accent",
         ] {
             assert!(is_setting(&keys(known)), "{known}");
         }
         for unknown in [
             "thme",
-            "page.papr",
-            "page.paper.size",
+            "page.paper",
+            "typography.font_size",
+            "style.accent_color",
+            "style.page.papr",
+            "style.page.paper.size",
             "theme.name",
             "style.colrs",
         ] {

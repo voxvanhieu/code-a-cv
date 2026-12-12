@@ -34,9 +34,9 @@ try {
   assert.equal(run(['--version']).trim(), `cac ${pkg.version}`);
   assert.match(run(['--help']), /Usage:/);
   run(['--not-a-real-option'], 2);
-  run(['init']);
+  run(['new']);
   assert.ok(readFileSync(join(cwd, 'cv.md')).length);
-  console.log('npm launcher: platform mappings, version, help, exit status, and init passed');
+  console.log('npm launcher: platform mappings, version, help, exit status, and new passed');
 } finally {
   rmSync(cwd, { recursive: true, force: true });
 }
