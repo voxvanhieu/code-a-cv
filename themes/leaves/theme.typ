@@ -67,6 +67,11 @@
       #for contact in ctx.cv.profile.contacts [
         #if contact.href != none [#link(contact.href, contact.label) #h(0.6em)] else [#contact.label #h(0.6em)]
       ]
+      // The profile's open fields (Nationality, Visa, ...) follow the
+      // contacts on the banner's line.
+      #for (key, value) in ctx.cv.profile.at("fields", default: (:)) [
+        #(ctx.helpers.field_line)(ctx, key, value) #h(0.6em)
+      ]
     ]
   ]
 
