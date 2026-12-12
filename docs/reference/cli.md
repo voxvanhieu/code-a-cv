@@ -18,7 +18,7 @@ Code a CV helps you manage your CV(s) as Code: version-controlled, tailored per 
 Usage: cac <COMMAND>
 
 Commands:
-  new       Start a CV project: a short starter CV and .cac/settings.json [alias: init]
+  new       Start a CV project: a short starter CV and .cac/settings.json
   build     Validate and render a CV as PDF or HTML
   dev       Build the CV, then build it again whenever a project file changes
   check     Check CV content
@@ -165,7 +165,7 @@ Examples:
 ```text
 Convert a CV to another source format
 
-Usage: cac convert [OPTIONS] <FILE>
+Usage: cac convert [OPTIONS] --format <FORMAT> <FILE>
 
 Arguments:
   <FILE>  Read a CV source file; use - for stdin

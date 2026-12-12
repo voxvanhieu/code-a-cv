@@ -403,8 +403,7 @@ fn theme_project_restricts_install_and_selected_removal() {
 fn version_uses_the_conventional_short_option() {
     let expected = format!("cac {}\n", env!("CARGO_PKG_VERSION"));
 
-    // -v is a hidden alias kept for one release.
-    for option in ["-V", "--version", "-v"] {
+    for option in ["-V", "--version"] {
         Command::cargo_bin("cac")
             .unwrap()
             .arg(option)
@@ -628,15 +627,6 @@ fn new_creates_a_project_that_builds_from_any_subfolder() {
         .stdout(window_slashes("BUILT ../dist/cv.html\n"));
     let html = fs::read_to_string(project.join("dist/cv.html")).unwrap();
     assert!(html.contains("Ada Lovelace"));
-
-    // `init` stays as an alias.
-    Command::cargo_bin("cac")
-        .unwrap()
-        .current_dir(directory.path())
-        .args(["init", "other"])
-        .assert()
-        .success();
-    assert!(directory.path().join("other/.cac/settings.json").is_file());
 }
 
 #[test]
@@ -646,7 +636,7 @@ fn every_starter_cv_passes_check_with_no_warning() {
         Command::cargo_bin("cac")
             .unwrap()
             .current_dir(directory.path())
-            .args(["new", "--format", format])
+            .args(["new", "--input-format", format])
             .assert()
             .success();
         Command::cargo_bin("cac")
@@ -2011,34 +2001,25 @@ fn theme_test_outside_a_theme_project_says_how_to_start_one() {
 }
 
 #[test]
-fn the_0_3_spellings_of_renamed_flags_still_work_with_a_note() {
+fn the_0_3_spellings_are_gone() {
     let directory = tempdir().unwrap();
     let cac = |args: &[&str]| {
         let mut command = Command::cargo_bin("cac").unwrap();
         command.current_dir(directory.path()).args(args);
         command
     };
-    cac(&["new", "--format", "yaml"])
-        .assert()
-        .success()
-        .stdout(predicates::str::starts_with("CREATED cv.yaml\n"))
-        .stderr(predicates::str::contains(
-            "NOTE `cac new --format` is now `--input-format`",
-        ));
-    cac(&["convert", "cv.yaml", "--to", "json"])
-        .assert()
-        .success()
-        .stdout(predicates::str::contains("\"name\": \"Ada Lovelace\""))
-        .stderr(predicates::str::contains(
-            "NOTE `cac convert --to` is now `--format`",
-        ));
+    cac(&["new", "--input-format", "yaml"]).assert().success();
+    for args in [
+        &["init"][..],
+        &["-v"],
+        &["new", "--format", "yaml"],
+        &["convert", "cv.yaml", "--to", "json"],
+    ] {
+        cac(args).assert().failure().code(2);
+    }
     cac(&["convert", "cv.yaml", "-f", "toml"])
         .assert()
         .success()
         .stdout(predicates::str::contains("name = \"Ada Lovelace\""))
         .stderr("");
-    cac(&["convert", "cv.yaml", "--to", "json", "--format", "toml"])
-        .assert()
-        .failure()
-        .stderr(predicates::str::contains("cannot be used with"));
 }
