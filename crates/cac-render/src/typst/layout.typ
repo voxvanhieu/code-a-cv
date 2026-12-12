@@ -136,6 +136,10 @@
   // title, its metadata (proficiency, contact details), its bullets, and
   // its prose all print — none of them may silently vanish.
   block(above: 0.5em)[#text(weight: "semibold")[#h.at("rich")(ctx, entry.primary)]]
+  let secondary = entry.at("secondary", default: none)
+  if secondary != none {
+    block[#emph(h.at("rich")(ctx, secondary))]
+  }
   for item in entry.at("metadata", default: ()) {
     if item.role == "proficiency" {
       block[#text(fill: ctx.tokens.colors.at("muted"), size: 0.9em)[#h.at("rich")(ctx, item.body)]]
@@ -192,6 +196,7 @@
   set enum(spacing: ctx.styles.list.item_spacing)
   if ctx.styles.link.underline { show link: underline }
   (ctx.components.header)(ctx)
+  (ctx.components.summary)(ctx)
   v(1em)
   // Photo slot: the profile photo cropped into a circle, when present.
   // The path is project-relative; the world resolves it inside the
@@ -320,6 +325,7 @@
         contact.label
         h(0.6em)
       }
+      hh.at("profile_fields")(ctx)
     }),
   )
   v(1em)
@@ -337,12 +343,13 @@
           for entry in section.entries {
             block(above: 0.6em, below: 0.6em)[
               #hh.at("rich")(ctx, entry.primary)
+              #if entry.secondary != none [ #hh.at("rich")(ctx, entry.secondary) ]
               #if entry.period != none [ #entry.period ]
               // The 和暦 spelling is a slot a Japanese form theme opts
               // into; the generic form does not print it.
               #for item in entry.at("metadata", default: ()) [ #hh.at("rich")(ctx, item.body) ]
               #if entry.fields != none and entry.fields.len() > 0 {
-                for (key, value) in entry.fields [#key: #value ]
+                for (key, value) in entry.fields [#hh.at("field_line")(ctx, key, value) ]
               }
               #for highlight in entry.at("highlights", default: ()) [ #hh.at("rich")(ctx, highlight) ]
               #if entry.at("content", default: none) != none [#hh.at("rich")(ctx, entry.content)]

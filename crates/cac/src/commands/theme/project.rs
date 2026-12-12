@@ -12,14 +12,16 @@ pub(super) fn current() -> Result<Project> {
     let root = std::env::current_dir()?;
     let settings = cac_render::Settings::from_path(&root.join(crate::project::SETTINGS))?;
     let name = settings.theme.clone().ok_or_else(|| {
-        Error::ThemeProject("the current directory is not a theme project".into())
+        Error::ThemeProject(
+            "the current directory is not a theme project; run `cac theme init NAME` to start one"
+                .into(),
+        )
     })?;
     let directory = root.join(".cac/themes").join(&name);
     if !directory.is_dir() {
-        return Err(Error::ThemeProject(
-            "the current directory is not a theme project; no matching theme under .cac/themes"
-                .into(),
-        ));
+        return Err(Error::ThemeProject(format!(
+            "the current directory is not a theme project: the settings name theme `{name}`, which is not in .cac/themes; run `cac theme init NAME` to start one"
+        )));
     }
     Ok(Project {
         root,
