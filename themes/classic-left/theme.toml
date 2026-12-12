@@ -1,0 +1,35 @@
+[theme]
+name = "classic-left"
+description = "The classic CV with left-aligned headings"
+author = "Code a CV contributors"
+author_url = "https://github.com/voxvanhieu/code-a-cv/graphs/contributors"
+license = "MIT"
+
+[style.fonts]
+body = "New Computer Modern"
+heading = "New Computer Modern"
+
+[style.text]
+size = "10pt"
+
+[style.headings.name]
+size = "24pt"
+
+[style.headings.entry]
+size = "10pt"
+
+[style.page]
+paper = "us-letter"
+
+[style.page.margin]
+top = "12.7mm"
+right = "12.7mm"
+bottom = "12.7mm"
+left = "12.7mm"
+
+[style.header]
+align = "left"
+
+[style.headings.section]
+size = "12pt"
+weight = "regular"
