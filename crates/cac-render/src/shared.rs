@@ -54,17 +54,35 @@ pub struct SharedThemeArtifact {
 pub fn test_shared_theme(
     options: &RenderOptions,
 ) -> Result<Vec<SharedThemeArtifact>, SharedThemeError> {
+    // A theme that places sections in regions (a sidebar, say) is held to
+    // source order within each region, not across the page.
+    // A theme that cannot be found or whose theme.toml is wrong fails here,
+    // as rendering the first fixture would.
+    let regions = crate::theme::find_theme(options)
+        .map_err(|error| SharedThemeError {
+            fixture: FIXTURES[0].0.into(),
+            message: error.to_string(),
+        })?
+        .manifest
+        .map(|manifest| manifest.layout.regions)
+        .unwrap_or_default();
     let mut artifacts = Vec::new();
     for &(name, source) in FIXTURES {
         let cv: CvDocument = serde_json::from_str(source).expect("valid bundled shared fixture");
-        check_fixture(name, &cv, options, &mut artifacts)?;
+        check_fixture(name, &cv, options, &regions, &mut artifacts)?;
     }
     let cv = serde_json::from_str(FIXTURES.last().expect("long fixture").1).expect("valid fixture");
     let mut continuation = options.clone();
     continuation.settings.pagination = Some(crate::PaginationSettings {
         allow_entry_page_break: Some(true),
     });
-    check_fixture("long-breakable", &cv, &continuation, &mut artifacts)?;
+    check_fixture(
+        "long-breakable",
+        &cv,
+        &continuation,
+        &regions,
+        &mut artifacts,
+    )?;
     let cv = serde_json::from_str(FIXTURES[1].1).expect("valid complete fixture");
     let mut overrides = options.clone();
     let settings: crate::Settings = serde_json::from_value(serde_json::json!({
@@ -78,7 +96,7 @@ pub fn test_shared_theme(
         theme: options.settings.theme.clone(),
         ..settings
     };
-    check_fixture("settings", &cv, &overrides, &mut artifacts)?;
+    check_fixture("settings", &cv, &overrides, &regions, &mut artifacts)?;
     Ok(artifacts)
 }
 
@@ -86,6 +104,7 @@ fn check_fixture(
     name: &str,
     cv: &CvDocument,
     options: &RenderOptions,
+    regions: &BTreeMap<String, Vec<String>>,
     artifacts: &mut Vec<SharedThemeArtifact>,
 ) -> Result<(), SharedThemeError> {
     let result = (|| -> Result<RenderedPdf, String> {
@@ -98,7 +117,7 @@ fn check_fixture(
         }
         let view: Value = serde_json::from_slice(&render_view(cv).map_err(|e| e.to_string())?)
             .expect("serialized view");
-        check_content(&view, &text, &links)?;
+        check_content(&view, &text, &links, regions)?;
         Ok(pdf)
     })();
     let pdf = result.map_err(|message| SharedThemeError {
@@ -209,7 +228,12 @@ fn visible_strings_at(
     }
 }
 
-fn check_content(view: &Value, text: &str, actual_links: &BTreeSet<String>) -> Result<(), String> {
+fn check_content(
+    view: &Value,
+    text: &str,
+    actual_links: &BTreeSet<String>,
+    regions: &BTreeMap<String, Vec<String>>,
+) -> Result<(), String> {
     let text = normalize(text);
     let mut markers = BTreeMap::new();
     let mut links = BTreeSet::new();
@@ -265,8 +289,62 @@ fn check_content(view: &Value, text: &str, actual_links: &BTreeSet<String>) -> R
             return Err(format!("missing or duplicated visible value `{value}`"));
         }
     }
+    check_regions(
+        view["sections"].as_array().expect("sections"),
+        regions,
+        &text,
+    )
+}
+
+/// Each region's sections, and their entries, appear in source order; the
+/// error names the region when the theme declares regions.
+fn check_regions(
+    sections: &[Value],
+    regions: &BTreeMap<String, Vec<String>>,
+    text: &str,
+) -> Result<(), String> {
+    let mut placed = BTreeMap::<&str, Vec<&Value>>::new();
+    for section in sections {
+        placed
+            .entry(region_of(section, regions))
+            .or_default()
+            .push(section);
+    }
+    for (region, sections) in &placed {
+        check_order(sections, text).map_err(|message| {
+            if region.is_empty() {
+                message
+            } else {
+                format!("{message} in region `{region}`")
+            }
+        })?;
+    }
+    Ok(())
+}
+
+/// The region a section lands in: the region naming its id, else the one
+/// naming its kind, else the one holding `*`, else the rest of the page.
+/// An id is the more specific name, so it wins over the kind.
+fn region_of<'a>(section: &Value, regions: &'a BTreeMap<String, Vec<String>>) -> &'a str {
+    let holding = |name: &str| {
+        regions
+            .iter()
+            .find(|(_, placed)| placed.iter().any(|item| item == name))
+            .map(|(region, _)| region.as_str())
+    };
+    [&section["id"], &section["kind"]]
+        .into_iter()
+        .filter_map(Value::as_str)
+        .filter(|name| !name.is_empty())
+        .find_map(holding)
+        .or_else(|| holding("*"))
+        .unwrap_or("")
+}
+
+/// Sections, and the entries in each, appear in source order.
+fn check_order(sections: &[&Value], text: &str) -> Result<(), String> {
     let mut offset = 0;
-    for section in view["sections"].as_array().expect("sections") {
+    for section in sections {
         let title = normalize(section["title"].as_str().expect("title"));
         let marker = title
             .split_once(|c: char| !c.is_ascii_alphanumeric())

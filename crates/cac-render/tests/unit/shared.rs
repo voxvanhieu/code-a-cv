@@ -200,3 +200,79 @@ fn rich_paragraphs_and_lists_do_not_overlap_neighboring_content() {
         );
     }
 }
+
+fn section(id: &str, kind: &str, title: &str) -> Value {
+    serde_json::json!({"id": id, "kind": kind, "title": title, "entries": []})
+}
+
+#[test]
+fn regions_place_sections_by_id_or_kind_before_the_catch_all() {
+    let regions = BTreeMap::from([
+        ("main".to_string(), vec!["*".to_string()]),
+        (
+            "sidebar".to_string(),
+            vec!["skills".to_string(), "contact-notes".to_string()],
+        ),
+    ]);
+    assert_eq!(
+        region_of(&section("ky-nang", "skills", "Kỹ năng"), &regions),
+        "sidebar"
+    );
+    assert_eq!(
+        region_of(&section("contact-notes", "text", "Notes"), &regions),
+        "sidebar"
+    );
+    assert_eq!(
+        region_of(&section("work", "experience", "Work"), &regions),
+        "main"
+    );
+    assert_eq!(
+        region_of(&section("work", "experience", "Work"), &BTreeMap::new()),
+        ""
+    );
+}
+
+#[test]
+fn a_region_naming_the_id_wins_over_one_naming_the_kind() {
+    let regions = BTreeMap::from([
+        ("sidebar".to_string(), vec!["skills".to_string()]),
+        (
+            "wide".to_string(),
+            vec!["tools".to_string(), "*".to_string()],
+        ),
+    ]);
+    assert_eq!(
+        region_of(&section("tools", "skills", "Tools"), &regions),
+        "wide"
+    );
+    assert_eq!(
+        region_of(&section("languages", "skills", "Languages"), &regions),
+        "sidebar"
+    );
+}
+
+#[test]
+fn order_is_checked_within_each_region_only() {
+    let regions = BTreeMap::from([
+        ("main".to_string(), vec!["*".to_string()]),
+        ("sidebar".to_string(), vec!["skills".to_string()]),
+    ]);
+    let sections = [
+        section("work", "experience", "WorkMarker"),
+        section("skills", "skills", "SkillsMarker"),
+        section("study", "education", "StudyMarker"),
+    ];
+    // The sidebar is drawn first, so its section precedes the main column.
+    let text = "SkillsMarkerWorkMarkerStudyMarker";
+    check_regions(&sections, &regions, text).unwrap();
+    // Without regions the same page reads as out of order.
+    let error = check_regions(&sections, &BTreeMap::new(), text).unwrap_err();
+    assert_eq!(error, "section order changed at `SkillsMarker`");
+    // A region still keeps its own order, and the error names it.
+    let swapped = "SkillsMarkerStudyMarkerWorkMarker";
+    let error = check_regions(&sections, &regions, swapped).unwrap_err();
+    assert_eq!(
+        error,
+        "section order changed at `StudyMarker` in region `main`"
+    );
+}

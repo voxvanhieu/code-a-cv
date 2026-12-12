@@ -175,6 +175,14 @@ fn manifest_mistakes_name_the_file() {
             "author_url `ftp://x` must start with https://",
         ),
         (
+            "[theme]\nname = \"bad\"\n[layout.regions]\nmain = [\"*\", \"skills\"]\nsidebar = [\"skills\"]\n",
+            "places `skills` in both `main` and `sidebar`",
+        ),
+        (
+            "[theme]\nname = \"bad\"\n[layout.regions]\nmain = [\"*\"]\nside = [\"*\"]\n",
+            "places `*` in both `main` and `side`",
+        ),
+        (
             "[theme]\nname = \"bad\"\ncolour = \"red\"\n",
             "theme.toml:3:1",
         ),

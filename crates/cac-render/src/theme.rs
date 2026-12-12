@@ -121,6 +121,20 @@ fn validate_manifest(
             "author_url `{url}` must start with https:// or http://"
         ));
     }
+    // Each section kind or id, and the `*` catch-all, belongs to one region,
+    // so where a section lands never depends on the order regions are read.
+    let mut placed = BTreeMap::<&str, &str>::new();
+    for (region, items) in &manifest.layout.regions {
+        for item in items {
+            if let Some(other) = placed.insert(item, region)
+                && other != region
+            {
+                return fail(format!(
+                    "[layout.regions] places `{item}` in both `{other}` and `{region}`; list it in one region"
+                ));
+            }
+        }
+    }
     for (component, spec) in &manifest.components {
         if !valid_component_name(component) {
             return fail(format!(

@@ -202,7 +202,11 @@ dates, unknown endpoints, single event dates, multiple labeled contacts, paragra
 nested and numbered lists, rich text, links, Unicode, literal markup, long titles/URLs, oversized
 entries, and common settings. It checks distinct markers, dates, phone values,
 entry/section order, and link destinations in the laid-out document used to export
-the PDF. Renderer tests also exercise unknown kinds at the view boundary and
+the PDF. A theme that places sections in columns declares them in `theme.toml`
+under `[layout.regions]`, naming the section kinds or ids each region holds
+(`*` catches the rest; each belongs to one region). Order is then checked
+within each region, so a sidebar drawn before the main column passes.
+Renderer tests also exercise unknown kinds at the view boundary and
 helper selection. These checks do not prove glyph appearance, clipping, or every
 possible override. Review representative PDFs and source before registry admission.
 Workspace tests run the same corpus for embedded classic, every registry entry,
