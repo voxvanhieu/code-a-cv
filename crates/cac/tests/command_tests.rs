@@ -1237,14 +1237,24 @@ fn themes_search_info_install_and_build_from_a_registry() {
         .stdout(predicates::str::contains("THEME classic-blue (project)"));
     assert!(directory.path().join("dist/cv.pdf").is_file());
 
+    // From a sub-folder, --local still installs into the project root.
+    let notes = directory.path().join("notes");
+    fs::create_dir(&notes).unwrap();
     Command::cargo_bin("cac")
         .unwrap()
-        .current_dir(directory.path())
+        .current_dir(&notes)
         .env("CAC_THEME_REGISTRY", &registry)
         .args(["theme", "install", "classic-left", "--local"])
         .assert()
         .success()
         .stdout("INSTALLED classic-left (project)\n");
+    assert!(
+        directory
+            .path()
+            .join(".cac/themes/classic-left/theme.typ")
+            .is_file()
+    );
+    assert!(!notes.join(".cac").exists());
     fs::write(
         settings_file(directory.path()),
         r#"{"root":"cv.md","theme":"classic-left"}"#,
