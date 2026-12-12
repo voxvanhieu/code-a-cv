@@ -1,3 +1,6 @@
+//! The `cac` command line: build, check, convert and format CVs, and make
+//! and test themes.
+
 mod cli;
 mod commands;
 mod error;

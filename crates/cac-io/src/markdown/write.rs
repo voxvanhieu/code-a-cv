@@ -30,6 +30,7 @@ impl MarkdownStyle {
         }
     }
 
+    /// The style as the `--style` flag spells it.
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Explicit => "explicit",
@@ -220,8 +221,11 @@ fn write_entry(
         }
         return;
     }
-    let fields = serde_json::to_value(&entry.kind).unwrap();
-    let kind = fields["type"].as_str().unwrap().to_owned();
+    let fields = crate::codec::to_json(&entry.kind);
+    let kind = fields["type"]
+        .as_str()
+        .expect("EntryKind serializes with a string `type` tag")
+        .to_owned();
     let mut heading = entry.kind.heading().0.to_markdown();
     let mut block = String::new();
     // Compact sugar: the subtitle rides in the heading when the slot is
@@ -369,7 +373,7 @@ fn write_tag_comment(tags: &TagSet, output: &mut String) {
         output.push('\n');
     }
     let json = serde_json::to_string(tags)
-        .unwrap()
+        .expect("a tag set is a list of strings, which always serializes")
         .replace('<', "\\u003c")
         .replace('>', "\\u003e");
     let _ = writeln!(output, "<!-- tags: {json} -->\n");
@@ -438,7 +442,7 @@ fn write_tag_field(tags: &TagSet, output: &mut String) {
             output.push('\n');
         }
         let json = serde_json::to_string(tags)
-            .unwrap()
+            .expect("a tag set is a list of strings, which always serializes")
             .replace('<', "\\u003c")
             .replace('>', "\\u003e");
         let _ = writeln!(output, "<!-- tags: {json} -->\n");
@@ -448,13 +452,15 @@ fn write_tag_field(tags: &TagSet, output: &mut String) {
     let _ = writeln!(output, "Tags: {values}");
 }
 
+/// Write a CV as Markdown, failing when reading the output back would not
+/// give the same CV.
 pub fn to_markdown_checked(cv: &CvDocument) -> Result<String, ParseError> {
     crate::validate(cv)?;
     let output = to_markdown(cv);
     let reparsed = super::parse_markdown(&output)?;
     if &reparsed != cv {
-        let expected = serde_json::to_value(cv).unwrap();
-        let actual = serde_json::to_value(reparsed).unwrap();
+        let expected = crate::codec::to_json(cv);
+        let actual = crate::codec::to_json(&reparsed);
         return Err(ParseError::Validation(format!(
             "Markdown conversion cannot preserve {}; use JSON, YAML, or TOML instead",
             difference(&expected, &actual, "cv")

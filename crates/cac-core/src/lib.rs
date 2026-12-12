@@ -1,3 +1,6 @@
+//! The CV model: the document every input format parses into and every
+//! renderer reads. This crate does no file or network access.
+
 mod components;
 mod date;
 mod document;
@@ -22,4 +25,6 @@ pub use fields::{
 pub use packs::{FieldPack, PackFieldDef, PackScope, PackType, validate_field_value};
 pub use rich_text::{Inline, RichText, RichTextError, escape_markdown, supported_link};
 
+/// A CV after variants and tags are applied. Same shape as [`CvDocument`];
+/// the alias marks which stage a value comes from.
 pub type ResolvedCv = CvDocument;

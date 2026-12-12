@@ -5,6 +5,7 @@ use chrono::{Datelike, NaiveDate};
 use serde::de::{self, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+/// A span of time with an optional start and end, such as `2021-03–Present`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Period {
@@ -15,10 +16,14 @@ pub struct Period {
 }
 
 impl Period {
+    /// A period with both ends. Fails when the start is after the end or the
+    /// start is `Present`.
     pub fn new(start: DatePoint, end: DatePoint) -> Result<Self, PeriodError> {
         Self::partial(Some(start), Some(end))
     }
 
+    /// A period where either end may be missing, but not both. Fails under the
+    /// same rules as [`Period::new`].
     pub fn partial(start: Option<DatePoint>, end: Option<DatePoint>) -> Result<Self, PeriodError> {
         let period = Self { start, end };
         if period.is_valid() {
@@ -28,6 +33,8 @@ impl Period {
         }
     }
 
+    /// Whether the period has at least one end, does not start at `Present`,
+    /// and does not start after it ends.
     pub fn is_valid(&self) -> bool {
         if self.start == Some(DatePoint::Present) || (self.start.is_none() && self.end.is_none()) {
             return false;
@@ -54,12 +61,15 @@ impl Display for Period {
     }
 }
 
+/// Returned when a [`Period`] breaks the rules in [`Period::is_valid`].
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error(
     "invalid period: provide at least one date, use Present only as the end, and do not start after the end"
 )]
 pub struct PeriodError;
 
+/// A point in time at the precision the author wrote: a year, a month, a
+/// day, or `Present` for an ongoing period.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DatePoint {
     Year(i32),
@@ -69,6 +79,7 @@ pub enum DatePoint {
 }
 
 impl DatePoint {
+    /// A year and month, or `None` when `month` is not 1 to 12.
     pub fn year_month(year: i32, month: u8) -> Option<Self> {
         (1..=12)
             .contains(&month)
@@ -96,6 +107,8 @@ impl DatePoint {
         None
     }
 
+    /// How precise the point is: 1 for a year, 2 for a month, 3 for a day,
+    /// and 0 for `Present`.
     pub fn granularity(&self) -> u8 {
         match self {
             Self::Year(_) => 1,

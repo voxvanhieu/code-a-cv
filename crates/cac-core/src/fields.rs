@@ -510,6 +510,7 @@ pub struct FieldMap {
 }
 
 impl FieldMap {
+    /// An empty map.
     pub fn new() -> Self {
         Self::default()
     }
@@ -531,6 +532,7 @@ impl FieldMap {
         Some(self.fields.remove(at).value)
     }
 
+    /// The value for `key`, matched after normalizing the key.
     pub fn get(&self, key: &str) -> Option<&FieldValue> {
         let key = &normalize_key(key);
         self.fields
@@ -539,14 +541,17 @@ impl FieldMap {
             .map(|field| &field.value)
     }
 
+    /// The fields in the order they were written.
     pub fn iter(&self) -> impl Iterator<Item = &OpenField> {
         self.fields.iter()
     }
 
+    /// How many fields the map holds.
     pub fn len(&self) -> usize {
         self.fields.len()
     }
 
+    /// Whether the map holds no fields.
     pub fn is_empty(&self) -> bool {
         self.fields.is_empty()
     }

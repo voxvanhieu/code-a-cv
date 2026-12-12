@@ -37,6 +37,7 @@ const FIXTURES: &[(&str, &str)] = &[
     ("long", include_str!("../fixtures/shared/long.json")),
 ];
 
+/// A shared-corpus fixture that a theme rendered wrongly, and why.
 #[derive(Debug, Error)]
 #[error("shared theme fixture `{fixture}` failed: {message}")]
 pub struct SharedThemeError {
@@ -44,6 +45,7 @@ pub struct SharedThemeError {
     pub message: String,
 }
 
+/// One rendered fixture from the shared corpus.
 pub struct SharedThemeArtifact {
     pub name: String,
     pub pdf: RenderedPdf,

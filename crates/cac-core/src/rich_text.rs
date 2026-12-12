@@ -5,9 +5,11 @@ use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use url::Url;
 
+/// Formatted text from a CV: a small subset of Markdown kept as a tree.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RichText(pub Vec<Inline>);
 
+/// One node of [`RichText`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Inline {
     Text(String),
@@ -26,6 +28,8 @@ pub enum Inline {
     },
 }
 
+/// Why Markdown could not become [`RichText`], with the byte offset of the
+/// problem.
 #[derive(Clone, Debug, thiserror::Error)]
 #[error("{message}")]
 pub struct RichTextError {
@@ -34,10 +38,13 @@ pub struct RichTextError {
 }
 
 impl RichText {
+    /// Parse Markdown, keeping the text literally when it uses something
+    /// [`RichText::try_parse`] rejects.
     pub fn parse(markdown: &str) -> Self {
         Self::try_parse(markdown).unwrap_or_else(|_| Self::literal(markdown))
     }
 
+    /// Text with no formatting. Each newline becomes a line break.
     pub fn literal(text: &str) -> Self {
         let mut nodes = Vec::new();
         let text = text.replace("\r\n", "\n");
@@ -52,6 +59,8 @@ impl RichText {
         Self(nodes)
     }
 
+    /// Parse Markdown. Fails on syntax the model does not keep, such as
+    /// reference-style links.
     pub fn try_parse(markdown: &str) -> Result<Self, RichTextError> {
         let parser = Parser::new_ext(markdown, Options::ENABLE_TABLES);
         if let Some((_, definition)) = parser
@@ -65,14 +74,17 @@ impl RichText {
         Ok(Self(unwrap_paragraph(parse_nodes(&mut events, None)?)))
     }
 
+    /// The text with all formatting removed.
     pub fn plain(&self) -> String {
         plain_inlines(&self.0)
     }
 
+    /// Whether the text is empty or only whitespace.
     pub fn is_empty(&self) -> bool {
         self.plain().trim().is_empty()
     }
 
+    /// Whether the text fits on one line: no paragraphs, lists or line breaks.
     pub fn is_inline(&self) -> bool {
         fn inline(nodes: &[Inline]) -> bool {
             nodes.iter().all(|node| match node {
@@ -86,6 +98,7 @@ impl RichText {
         inline(&self.0)
     }
 
+    /// The text written back as Markdown that parses to the same tree.
     pub fn to_markdown(&self) -> String {
         fn render(nodes: &[Inline], output: &mut String) {
             for node in nodes {
@@ -167,6 +180,7 @@ impl RichText {
     }
 }
 
+/// Escape the characters that Markdown would read as formatting.
 pub fn escape_markdown(value: &str) -> String {
     let mut output = String::new();
     let mut characters = value.char_indices().peekable();
@@ -224,7 +238,7 @@ fn unwrap_paragraph(mut nodes: Vec<Inline>) -> Vec<Inline> {
     }
     if nodes.len() == 1 && matches!(nodes[0], Inline::Paragraph(_)) {
         let Inline::Paragraph(body) = nodes.remove(0) else {
-            unreachable!()
+            unreachable!("checked just above: the only node is a paragraph")
         };
         body
     } else {
@@ -364,6 +378,8 @@ fn parse_nodes(events: &mut Events<'_>, end: Option<TagEnd>) -> Result<Vec<Inlin
     Ok(nodes)
 }
 
+/// Whether a link uses a scheme the renderers accept: https, http, mailto
+/// or tel.
 pub fn supported_link(url: &Url) -> bool {
     matches!(url.scheme(), "https" | "http" | "mailto" | "tel")
 }
