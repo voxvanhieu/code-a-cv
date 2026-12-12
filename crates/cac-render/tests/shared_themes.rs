@@ -145,13 +145,13 @@ fn registry_form_themes_render_their_sample() {
 fn shared_gate_rejects_missing_fields_and_changed_order() {
     for component in [
         "header: ctx => [omitted profile]",
-        "entry_details: (ctx, entry) => (ctx.components.heading)(ctx, 3, (ctx.components.rich)(ctx, entry.primary))",
+        "entry: (ctx, entry) => (ctx.components.heading)(ctx, 3, (ctx.components.rich)(ctx, entry.primary))",
         "section: (ctx, section) => base.section_flow(ctx, (..section, entries: section.entries.rev()))",
     ] {
         let directory = tempdir().unwrap();
         let target = directory.path().join("themes/incomplete");
         fs::create_dir_all(&target).unwrap();
-        fs::write(target.join("theme.typ"), format!("#import \"/.cac/base.typ\" as base\n#let theme = base.extend(components: ({component},))")).unwrap();
+        fs::write(target.join("theme.typ"), format!("#import \"/.cac/base.typ\" as base\n#let theme = (layout: (family: \"classic\", {component}))")).unwrap();
         let error = test_shared_theme(&RenderOptions {
             project_dir: Some(directory.path().into()),
             settings: Settings {
@@ -180,7 +180,7 @@ fn future_render_view_kinds_use_complete_generic_fallback() {
   ..section,
   entries: section.entries.map(entry => if entry.kind == "text" { entry } else { (..entry, kind: "future") }),
 ))
-#let theme = base.extend(components: (section: section))
+#let theme = (layout: (family: "classic", section: section))
 "#).unwrap();
     test_shared_theme(&RenderOptions {
         project_dir: Some(directory.path().into()),
@@ -222,7 +222,7 @@ fn table_selection_checks_every_row_and_preserves_child_style_overrides() {
   assert(ctx.tokens.fonts.body == "Libertinus Serif")
   base.styled-text(ctx, style, body)
 }
-#let theme = base.extend(components: (section: section, styled_text: styled))
+#let theme = (layout: (family: "classic", section: section, styled_text: styled))
 "#).unwrap();
     let cv = serde_json::from_str(include_str!("../fixtures/shared/complete.json")).unwrap();
     let settings = serde_json::from_value(serde_json::json!({
@@ -255,7 +255,7 @@ fn shared_gate_reports_a_broken_theme_manifest() {
     fs::create_dir_all(&target).unwrap();
     fs::write(
         target.join("theme.typ"),
-        "#import \"/.cac/base.typ\" as base\n#let theme = base.extend()",
+        "#import \"/.cac/base.typ\" as base\n#let theme = (layout: (family: \"classic\"))",
     )
     .unwrap();
     fs::write(
@@ -285,7 +285,7 @@ const SIDEBAR_FIRST: &str = r#"
   let main = ctx.cv.sections.filter(section => section.kind != "skills")
   (base.components.document)((..ctx, cv: (..ctx.cv, sections: sidebar + main)))
 }
-#let theme = base.extend(components: (document: document))
+#let theme = (layout: (family: "classic", document: document))
 "#;
 
 #[test]

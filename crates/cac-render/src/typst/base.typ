@@ -275,42 +275,6 @@
   })
 }
 
-// The 0.3 adapter: legacy themes call classic_components(...) and extend
-// `components`; removed from the family path, kept for one release.
-#let classic_components(header_rule: false, entry_indent: 0.15in) = (
-  header: ctx => {
-    header(ctx)
-    if header_rule { line(length: 100%, stroke: 0.5pt + ctx.tokens.colors.accent) }
-  },
-  section_heading: (ctx, section) => {
-    (ctx.components.heading)(ctx, 2, [#section.title])
-    line(length: 100%, stroke: 0.5pt + ctx.tokens.colors.accent)
-  },
-  entry_details: (ctx, entry) => entry_details(ctx, (
-    ..entry,
-    secondary: if entry.secondary == none { none } else { ((kind: "emph", body: entry.secondary),) },
-  )),
-  entry: (ctx, entry) => pad(left: entry_indent, if entry.kind in ("text", "prose") {
-    entry_flow(ctx, entry)
-  } else {
-    let heading = ctx.components.heading
-    let details_ctx = (
-      ..ctx,
-      components: merge(ctx.components, (
-        heading: (ctx, level, body) => if level == 3 and entry.period != none {
-          block(above: 0pt, below: ctx.styles.heading_3.space_after, grid(
-            columns: (1fr, auto), column-gutter: 1em,
-            heading(ctx, level, body),
-            entry.period,
-          ))
-        } else { heading(ctx, level, body) },
-      )),
-    )
-    keep-entry(ctx, (ctx.components.entry_details)(details_ctx, entry))
-  }),
-)
-
-
 #let components = (
   document: document-component,
   header: header,
@@ -326,26 +290,18 @@
   rich: rich,
 )
 
-#let extend(tokens: (:), styles: (:), page: (:), components: (:)) = (
-  tokens: tokens,
-  styles: styles,
-  page: page,
-  components: components,
-)
-
 #let render(cv, theme, style, settings-style) = {
-  assert(type(theme) == dictionary, message: "theme must be a dictionary; export theme = base.extend(...)")
-  for field in ("tokens", "styles", "page", "components") {
-    assert(type(theme.at(field, default: (:))) == dictionary, message: "theme." + field + " must be a dictionary")
-  }
+  assert(
+    type(theme) == dictionary and type(theme.at("layout", default: none)) == dictionary,
+    message: "theme.typ must export `theme = (layout: (family: \"classic\"))`; see docs/development/shared-theme-contract.md",
+  )
   let sheet = dictionaries(style)
-  // The legacy adapter: a 0.3 theme dictionary overlays the sheet, and the
-  // settings layer overlays the theme, keeping the 0.3 precedence (settings
-  // beat project themes) until themes migrate to theme.toml.
+  // The sheet already holds the theme.toml and settings values; the sparse
+  // settings layer is laid on top so its keys win over family defaults.
   let settings-dicts = dictionaries-sparse(settings-style)
-  let tokens = merge(merge(sheet.tokens, theme.at("tokens", default: (:))), settings-dicts.tokens)
-  let styles = merge(merge(sheet.styles, theme.at("styles", default: (:))), settings-dicts.styles)
-  let page = merge(merge(sheet.page, theme.at("page", default: (:))), settings-dicts.page)
+  let tokens = merge(sheet.tokens, settings-dicts.tokens)
+  let styles = merge(sheet.styles, settings-dicts.styles)
+  let page = merge(sheet.page, settings-dicts.page)
   let resolved-styles = resolve-styles(styles)
 
   let helpers = (
@@ -365,32 +321,27 @@
     field_line: field-line,
     profile_fields: profile-fields,
   )
-  let theme-layout = theme.at("layout", default: none)
-  let resolved-components = if theme-layout != none {
-    // Hooks path: a family plus optional hook overrides. Hooks left as
-    // none reuse the base helper verbatim (document, header).
-    let family-name = theme-layout.at("family", default: "classic")
-    if family-name not in families {
-      panic(
-        "unknown layout family `" + family-name + "`; known families: "
-          + families.keys().join(", "),
-      )
-    }
-    let family = merge(families.at(family-name), theme-layout)
-    // Base defaults, then the family (which carries theme-layout extras
-    // like requires/allowed), then the resolved hooks on top.
-    merge(merge(components, family), (
-      document: if family.document == none { document-component } else { family.document },
-      header: if family.header == none { header } else { family.header },
-      section: if family.section == none { section_flow } else { family.section },
-      entry: if family.entry == none { entry_flow } else { family.entry },
-      section_heading: if family.section_heading == none { section-heading } else { family.section_heading },
-      entry_details: if family.entry_details == none { entry_details } else { family.entry_details },
-    ))
-  } else {
-    // Legacy adapter: 0.3 component dictionaries, for one release.
-    merge(components, theme.at("components", default: (:)))
+  let theme-layout = theme.layout
+  // A family plus optional hook overrides. Hooks left as none reuse the
+  // base helper verbatim (document, header).
+  let family-name = theme-layout.at("family", default: "classic")
+  if family-name not in families {
+    panic(
+      "unknown layout family `" + family-name + "`; known families: "
+        + families.keys().join(", "),
+    )
   }
+  let family = merge(families.at(family-name), theme-layout)
+  // Base defaults, then the family (which carries theme-layout extras
+  // like requires/allowed), then the resolved hooks on top.
+  let resolved-components = merge(merge(components, family), (
+    document: if family.document == none { document-component } else { family.document },
+    header: if family.header == none { header } else { family.header },
+    section: if family.section == none { section_flow } else { family.section },
+    entry: if family.entry == none { entry_flow } else { family.entry },
+    section_heading: if family.section_heading == none { section-heading } else { family.section_heading },
+    entry_details: if family.entry_details == none { entry_details } else { family.entry_details },
+  ))
   // A section whose component the theme declares in theme.toml renders
   // through that component; every other section keeps the section hook.
   let section-hook = resolved-components.section
@@ -411,7 +362,7 @@
   )
   // A form's requirements are the family contract, checked here so a
   // theme that overrides `document` cannot skip them.
-  if theme-layout != none and theme-layout.at("family", default: "classic") == "form" {
+  if family-name == "form" {
     form-requirements(ctx)
   }
   (resolved-components.document)(ctx)

@@ -1,0 +1,29 @@
+[theme]
+name = "table-layout"
+description = "An example project theme that lays out dated sections as tables"
+
+[style.fonts]
+body = "New Computer Modern"
+heading = "New Computer Modern"
+
+[style.headings.name]
+size = "24pt"
+
+[style.headings.section]
+size = "12pt"
+
+[style.headings.entry]
+size = "10pt"
+
+[style.spacing]
+item = "0.25em"
+entry = "0.7em"
+
+[style.page]
+paper = "a4"
+
+[style.page.margin]
+top = "16mm"
+right = "16mm"
+bottom = "16mm"
+left = "16mm"

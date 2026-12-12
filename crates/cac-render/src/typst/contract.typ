@@ -6,7 +6,7 @@
 // `typst` — editors and `typst watch` can check layout code against real
 // signatures without the cac virtual world.
 //
-// The four hooks replace the twelve late-bound components of 0.3:
+// The four hooks:
 //
 //   document (ctx, children)  owns the page setup and the whole document
 //   header  (ctx)             renders the name block

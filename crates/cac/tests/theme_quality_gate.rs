@@ -476,7 +476,7 @@ fn shared_failure_names_the_fixture_and_preserves_previous_artifacts() {
     let root = project();
     cac(root.path(), &["theme", "pack"]).assert().success();
     let before = artifacts(root.path());
-    fs::write(root.path().join(".cac/themes/portfolio/theme.typ"), "#import \"/.cac/base.typ\" as base\n#let theme = base.extend(components: (header: ctx => [Missing profile]))\n").unwrap();
+    fs::write(root.path().join(".cac/themes/portfolio/theme.typ"), "#import \"/.cac/base.typ\" as base\n#let theme = (layout: (family: \"classic\", header: ctx => [Missing profile]))\n").unwrap();
     cac(root.path(), &["theme", "test", "--shared"])
         .assert()
         .failure()

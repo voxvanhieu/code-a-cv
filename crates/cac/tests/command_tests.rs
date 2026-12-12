@@ -1092,10 +1092,12 @@ fn build_reads_settings_beside_the_cv_and_reports_the_theme() {
     .unwrap();
     fs::write(
         theme.join("theme.typ"),
-        r#"
-#import "/.cac/base.typ" as base
-#let theme = base.extend(page: (margin: 20mm))
-"#,
+        "#let theme = (layout: (family: \"classic\"))\n",
+    )
+    .unwrap();
+    fs::write(
+        theme.join("theme.toml"),
+        "[theme]\nname = \"compact\"\n\n[style.page.margin]\ntop = \"20mm\"\nright = \"20mm\"\nbottom = \"20mm\"\nleft = \"20mm\"\n",
     )
     .unwrap();
 
@@ -1732,7 +1734,7 @@ fn hex_encode(bytes: &[u8]) -> String {
 }
 
 #[test]
-fn legacy_theme_notice_follows_the_exported_value_not_the_source_text() {
+fn a_theme_without_a_layout_fails_with_the_export_it_needs() {
     let directory = tempdir().unwrap();
     fs::write(directory.path().join("cv.md"), CLEAN_MARKDOWN).unwrap();
     let theme = directory.path().join(".cac/themes/probe");
@@ -1742,11 +1744,19 @@ fn legacy_theme_notice_follows_the_exported_value_not_the_source_text() {
         r#"{"root":"cv.md","theme":"probe"}"#,
     )
     .unwrap();
-    let notice = "legacy component themes are deprecated";
-    // A modern theme that only mentions the word in a comment and a string.
+    // A 0.3 component dictionary has no layout and is not rendered.
+    fs::write(theme.join("theme.typ"), "#let theme = (components: (:))\n").unwrap();
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .args(["build", "--format", "pdf"])
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains("theme = (layout:"));
+    // A theme with a layout builds, and no deprecation note remains.
     fs::write(
         theme.join("theme.typ"),
-        "// no components: here\n#let note = \"components: none\"\n#let theme = (layout: (family: \"classic\"))\n",
+        "#let theme = (layout: (family: \"classic\"))\n",
     )
     .unwrap();
     Command::cargo_bin("cac")
@@ -1755,20 +1765,7 @@ fn legacy_theme_notice_follows_the_exported_value_not_the_source_text() {
         .args(["build", "--format", "pdf"])
         .assert()
         .success()
-        .stderr(predicates::str::contains(notice).not());
-    // A 0.3 component theme still gets the notice.
-    fs::write(
-        theme.join("theme.typ"),
-        "#import \"/.cac/base.typ\" as base\n#let theme = base.extend(components: (:))\n",
-    )
-    .unwrap();
-    Command::cargo_bin("cac")
-        .unwrap()
-        .current_dir(directory.path())
-        .args(["build", "--format", "pdf"])
-        .assert()
-        .success()
-        .stderr(predicates::str::contains(notice));
+        .stderr(predicates::str::contains("deprecated").not());
 }
 
 #[test]

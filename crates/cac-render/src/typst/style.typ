@@ -4,8 +4,8 @@
 // (value, unit) pairs, colors as hex, enums as spellings.
 //
 // The same builder reads the settings layer (/.cac/settings-style.json),
-// which is sparse: only the keys settings actually set appear, so the
-// legacy-adapter overlay in base.typ cannot clobber keys below it.
+// which is sparse: only the keys settings actually set appear, so its
+// overlay in base.typ cannot clobber keys below it.
 
 #let load() = json("/.cac/style.json")
 
@@ -190,9 +190,8 @@
 
 // The settings layer arrives sparse: only the keys settings actually set
 // are present in the JSON (skip_serializing), so this builder includes a
-// key only when its value exists. The result is merged over the theme in
-// base.typ, preserving the 0.3 precedence (settings beat themes) without
-// letting defaults clobber the layers beneath.
+// key only when its value exists. The result is merged over the sheet in
+// base.typ, so settings win without defaults clobbering the layers beneath.
 #let dictionaries-sparse(sheet) = {
   let tokens = (:)
   let fonts = group(sheet, "fonts")
@@ -250,7 +249,7 @@
   let lists = group(sheet, "lists")
   let spacing = group(sheet, "spacing")
   if lists.at("bullet", default: none) != none {
-    // The 0.3 shim carried the bullet as a plain string; keep that shape.
+    // The bullet stays a plain string, the shape the list helper reads.
     styles.insert("highlight", (bullet: lists.bullet))
   }
   let item = spacing.at("item", default: none)
@@ -330,7 +329,7 @@
   (tokens: tokens, styles: styles, page: page-dict)
 }
 
-// The three dictionaries in the shape base.extend() documents.
+// The tokens, styles and page dictionaries that base.render reads.
 #let dictionaries(sheet) = {
   let tokens = tokens-of(sheet)
   let headings = group(sheet, "headings")

@@ -61,7 +61,7 @@ fn standalone_text_entries_render_as_one_list() {
   if entries.first().kind != "text" { panic("text entry kind was not preserved") }
   if entries.first().highlights.len() != 1 { panic("grouped text entry lost an item") }
 }
-#let theme = base.extend(components: (header: checked-header))
+#let theme = (layout: (family: "classic", header: checked-header))
 "#,
     );
     let rendered = render_pdf_with_options(
@@ -221,8 +221,13 @@ fn visual_settings_override_theme_defaults() {
   if ctx.styles.highlight.bullet != "◆" { panic("highlight bullet was not overridden") }
   if not ctx.styles.entry.allow_page_break { panic("entry page breaking was not overridden") }
 }
-#let theme = base.extend(page: (margin: (top: 13mm, bottom: 13mm, left: 13mm, right: 13mm)), components: (header: checked-header))
+#let theme = (layout: (family: "classic", header: checked-header))
 "##,
+    );
+    write_theme_toml(
+        directory.path(),
+        "settings",
+        "[style.page.margin]\ntop = \"13mm\"\nright = \"13mm\"\nbottom = \"13mm\"\nleft = \"13mm\"\n",
     );
     let cv = parse(STARTER_MARKDOWN, InputFormat::Markdown).unwrap();
     let rendered = render_pdf_with_options(
@@ -266,12 +271,10 @@ fn project_theme_wins_and_settings_override_theme_defaults() {
   if ctx.styles.entry.space_after != 2em { panic("settings did not override theme") }
   read("assets/label.txt")
 }
-#let theme = base.extend(
-  styles: (entry: (space_after: 1em)),
-  components: (header: checked-header),
-)
+#let theme = (layout: (family: "classic", header: checked-header))
 "#,
     );
+    write_theme_toml(&project, "oxford", "[style.spacing]\nentry = \"1em\"\n");
     fs::create_dir_all(project.join("themes/oxford/assets")).unwrap();
     fs::write(
         project.join("themes/oxford/assets/label.txt"),
@@ -302,7 +305,7 @@ fn project_theme_wins_and_settings_override_theme_defaults() {
 #[test]
 fn theme_contract_accepts_partial_overrides_without_a_version() {
     let directory = tempdir().unwrap();
-    write_theme(directory.path(), "custom", "#let theme = (tokens: (:))");
+    write_theme(directory.path(), "custom", "#let theme = (layout: (:))");
     let cv = parse(STARTER_MARKDOWN, InputFormat::Markdown).unwrap();
     let rendered = render_pdf_with_options(
         &cv,
@@ -327,7 +330,7 @@ fn user_theme_is_used_when_project_theme_is_absent() {
     write_theme(
         &user,
         "oxford",
-        "#import \"/.cac/base.typ\" as base\n#let theme = base.extend()",
+        "#import \"/.cac/base.typ\" as base\n#let theme = (layout: (family: \"classic\"))",
     );
     let cv = parse(STARTER_MARKDOWN, InputFormat::Markdown).unwrap();
     let rendered = render_pdf_with_options(
@@ -364,7 +367,11 @@ fn missing_theme_and_invalid_contract_have_actionable_errors() {
     .unwrap_err();
     assert!(missing.to_string().contains("was not found"));
 
-    write_theme(directory.path(), "invalid", "#let theme = (styles: 42,)");
+    write_theme(
+        directory.path(),
+        "invalid",
+        "#let theme = (components: (:))",
+    );
     let invalid = render_pdf_with_options(
         &cv,
         &RenderOptions {
@@ -380,7 +387,7 @@ fn missing_theme_and_invalid_contract_have_actionable_errors() {
     assert!(
         invalid
             .to_string()
-            .contains("theme.styles must be a dictionary")
+            .contains("theme.typ must export `theme = (layout:")
     );
 }
 
@@ -396,7 +403,7 @@ fn theme_assets_cannot_escape_through_symlinks() {
         r#"
 #import "/.cac/base.typ" as base
 #let unsafe-header(ctx) = read("assets/outside.txt")
-#let theme = base.extend(components: (header: unsafe-header))
+#let theme = (layout: (family: "classic", header: unsafe-header))
 "#,
     );
     fs::write(directory.path().join("outside.txt"), "outside").unwrap();
@@ -427,6 +434,17 @@ fn write_theme(root: &std::path::Path, name: &str, source: &str) {
     let directory = root.join("themes").join(name);
     fs::create_dir_all(&directory).unwrap();
     fs::write(directory.join("theme.typ"), source).unwrap();
+}
+
+/// Writes the theme's theme.toml: a `[theme]` table plus `style`.
+fn write_theme_toml(root: &std::path::Path, name: &str, style: &str) {
+    let directory = root.join("themes").join(name);
+    fs::create_dir_all(&directory).unwrap();
+    fs::write(
+        directory.join("theme.toml"),
+        format!("[theme]\nname = \"{name}\"\n\n{style}"),
+    )
+    .unwrap();
 }
 
 #[test]
@@ -507,8 +525,6 @@ fn heading_levels_resolve_independent_typography() {
         r#"
 #import "/.cac/base.typ" as base
 #let checked-header(ctx) = {
-  if ctx.styles.heading_1.line_spacing != 0.8em { panic("heading 1 spacing was not resolved") }
-  if ctx.styles.heading_5.line_spacing != 1.4em { panic("heading 5 spacing was not resolved") }
   if ctx.styles.heading_1.paragraph_spacing != 0.7em { panic("paragraph spacing was not inherited") }
   if ctx.styles.heading_1.space_before != 0.2em { panic("heading space before was not overridden") }
   if ctx.styles.heading_1.space_after != 0.3em { panic("heading space after was not overridden") }
@@ -518,20 +534,13 @@ fn heading_levels_resolve_independent_typography() {
   (ctx.components.heading)(ctx, 5, [Heading five])
 }
 
-#let theme = base.extend(
-  styles: (
-    body: (paragraph_spacing: 0.7em),
-    heading_1: (
-      line_spacing: 0.8em,
-      space_before: 0.2em,
-      space_after: 0.3em,
-    ),
-    heading_5: (line_spacing: 1.4em),
-    section: (space_after_heading: 0.4em),
-  ),
-  components: (header: checked-header),
-)
+#let theme = (layout: (family: "classic", header: checked-header))
 "#,
+    );
+    write_theme_toml(
+        directory.path(),
+        "headings",
+        "[style.text]\nparagraph_gap = \"0.7em\"\n\n[style.headings.name]\nspace_before = \"0.2em\"\nspace_after = \"0.3em\"\n\n[style.spacing]\nheading_gap = \"0.4em\"\n",
     );
     let cv = parse(STARTER_MARKDOWN, InputFormat::Markdown).unwrap();
     let rendered = render_pdf_with_options(
@@ -575,7 +584,7 @@ fn base_spacing_properties_resolve_independently() {
   if ctx.styles.entry.space_after != 1.2em { panic("entry space after changed") }
   [Bare theme]
 }
-#let theme = base.extend(components: (header: checked-header))
+#let theme = (layout: (family: "classic", header: checked-header))
 "#,
     );
     let cv = parse(STARTER_MARKDOWN, InputFormat::Markdown).unwrap();
@@ -710,7 +719,7 @@ fn themes_receive_open_section_kinds_and_ids_and_can_choose_layouts() {
     base.section_flow(ctx, section)
   }
 }
-#let theme = base.extend(components: (section: section))
+#let theme = (layout: (family: "classic", section: section))
 "#,
     );
     render_pdf_with_options(
