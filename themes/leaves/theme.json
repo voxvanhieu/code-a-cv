@@ -1,0 +1,26 @@
+{
+  "name": "leaves",
+  "description": "A full-bleed decorative theme with leaf-toned shapes and a soft header banner",
+  "author": "Code a CV contributors",
+  "author_url": "https://github.com/voxvanhieu/code-a-cv/graphs/contributors",
+  "license": "MIT",
+  "preview": "preview.jpg",
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "334fb1ef2be9c32069cbb8e317783fce98589a1586d18c58ce6dd1d6f52942d3"
+    },
+    {
+      "path": "preview.jpg",
+      "sha256": "5b1a9d2dfb6654dc0437d1feb42ea04116511afaf8a3cfa68dbd4d7ddd8b8260"
+    },
+    {
+      "path": "theme.toml",
+      "sha256": "dd98961552e0c16ef06c8d3dba49e726658df4a0e1c6324fb144fa202451ca8e"
+    },
+    {
+      "path": "theme.typ",
+      "sha256": "3bc81b6533e31815de8e1221940c8ca150a870cd4f6135b5621015c8c508de2c"
+    }
+  ]
+}

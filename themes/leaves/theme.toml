@@ -1,0 +1,13 @@
+[theme]
+name = "leaves"
+description = "A full-bleed decorative theme with leaf-toned shapes and a soft header banner"
+author = "Code a CV contributors"
+author_url = "https://github.com/voxvanhieu/code-a-cv/graphs/contributors"
+license = "MIT"
+
+[style.colors]
+accent = "#3d5a45"
+text = "#22301f"
+
+[style.fonts]
+body = "New Computer Modern"
