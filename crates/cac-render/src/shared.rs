@@ -284,15 +284,35 @@ fn check_content(
             return Err(format!("missing or duplicated visible value `{value}`"));
         }
     }
+    check_regions(
+        view["sections"].as_array().expect("sections"),
+        regions,
+        &text,
+    )
+}
+
+/// Each region's sections, and their entries, appear in source order; the
+/// error names the region when the theme declares regions.
+fn check_regions(
+    sections: &[Value],
+    regions: &BTreeMap<String, Vec<String>>,
+    text: &str,
+) -> Result<(), String> {
     let mut placed = BTreeMap::<&str, Vec<&Value>>::new();
-    for section in view["sections"].as_array().expect("sections") {
+    for section in sections {
         placed
             .entry(region_of(section, regions))
             .or_default()
             .push(section);
     }
-    for sections in placed.values() {
-        check_order(sections, &text)?;
+    for (region, sections) in &placed {
+        check_order(sections, text).map_err(|message| {
+            if region.is_empty() {
+                message
+            } else {
+                format!("{message} in region `{region}`")
+            }
+        })?;
     }
     Ok(())
 }

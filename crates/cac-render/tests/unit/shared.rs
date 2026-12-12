@@ -264,21 +264,15 @@ fn order_is_checked_within_each_region_only() {
     ];
     // The sidebar is drawn first, so its section precedes the main column.
     let text = "SkillsMarkerWorkMarkerStudyMarker";
-    let mut placed = BTreeMap::<&str, Vec<&Value>>::new();
-    for section in &sections {
-        placed
-            .entry(region_of(section, &regions))
-            .or_default()
-            .push(section);
-    }
-    for column in placed.values() {
-        check_order(column, text).unwrap();
-    }
+    check_regions(&sections, &regions, text).unwrap();
     // Without regions the same page reads as out of order.
-    let all: Vec<&Value> = sections.iter().collect();
-    assert!(check_order(&all, text).is_err());
-    // A region still keeps its own order.
+    let error = check_regions(&sections, &BTreeMap::new(), text).unwrap_err();
+    assert_eq!(error, "section order changed at `SkillsMarker`");
+    // A region still keeps its own order, and the error names it.
     let swapped = "SkillsMarkerStudyMarkerWorkMarker";
-    let main: Vec<&Value> = vec![&sections[0], &sections[2]];
-    assert!(check_order(&main, swapped).is_err());
+    let error = check_regions(&sections, &regions, swapped).unwrap_err();
+    assert_eq!(
+        error,
+        "section order changed at `StudyMarker` in region `main`"
+    );
 }
