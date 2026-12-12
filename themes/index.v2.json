@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "themes": [
+    {
+      "name": "classic-left",
+      "description": "The classic CV with left-aligned headings"
+    },
+    {
+      "name": "classic-blue",
+      "description": "The classic centered CV with blue headings"
+    },
+    {
+      "name": "leaves",
+      "description": "A full-bleed decorative theme with leaf-toned shapes and a soft header banner",
+      "min_cac": "0.4.0"
+    }
+  ],
+  "forms": []
+}
