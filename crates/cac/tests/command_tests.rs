@@ -1959,7 +1959,7 @@ fn theme_test_reads_cv_md_when_the_settings_name_no_root() {
     cac(&["theme", "test"])
         .assert()
         .success()
-        .stdout(predicates::str::contains("TESTED dist/mine.pdf"));
+        .stdout(slashes_contain("TESTED dist/mine.pdf"));
 }
 
 #[test]
