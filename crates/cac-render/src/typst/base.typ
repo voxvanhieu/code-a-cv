@@ -118,14 +118,41 @@
   if contact.href == none { contact.label } else { link(contact.href, contact.label) }
 }).join(separator)
 
-// The name block: the name, the headline when the profile has one, then
-// the contacts.
+// An open field's label: the key's hyphenated parts, each capitalized.
+// Clusters keep multibyte keys (学歴, điểm) off the byte boundary.
+#let field-label(key) = key.split("-").map(part => {
+  let clusters = part.clusters()
+  if clusters.len() > 0 { upper(clusters.first()) + clusters.slice(1).join() } else { part }
+}).join(" ")
+
+// An open field's value as text, spelled as the HTML output spells it.
+#let field-text(value) = if type(value) == bool {
+  if value { "yes" } else { "no" }
+} else if type(value) == str { value } else { str(value) }
+
+// One `Label: value` line, the label muted.
+#let field-line(ctx, key, value) = [#text(fill: ctx.tokens.colors.at("muted"), size: 0.9em)[#field-label(key):] #field-text(value)]
+
+// The profile's open fields (Nationality, Visa, ...), one line each.
+// Absent for profiles without them, so existing output is unchanged.
+#let profile-fields(ctx) = {
+  let fields = ctx.cv.profile.at("fields", default: none)
+  if fields != none {
+    for (key, value) in fields {
+      block(above: ctx.styles.body.line_spacing, below: 0pt, field-line(ctx, key, value))
+    }
+  }
+}
+
+// The name block: the name, the headline when the profile has one, the
+// contacts, then the profile's open fields.
 #let header(ctx) = align(ctx.styles.header.alignment)[
   #(ctx.components.heading)(ctx, 1, [#ctx.cv.profile.name])
   #if ctx.cv.profile.at("headline", default: none) != none {
     block(above: 0pt, below: ctx.styles.body.line_spacing, ctx.cv.profile.headline)
   }
   #contacts(ctx)
+  #profile-fields(ctx)
 ]
 
 // Measure against a full page, so short entries move together and oversized
@@ -155,12 +182,7 @@
   // them, so existing output is unchanged.
   if entry.fields != none {
     for (key, value) in entry.fields {
-      // Clusters keep multibyte keys (学歴, điểm) off the byte boundary.
-      let label = key.split("-").map(part => {
-        let clusters = part.clusters()
-        if clusters.len() > 0 { upper(clusters.first()) + clusters.slice(1).join() } else { part }
-      }).join(" ")
-      block(above: 0pt, below: ctx.styles.body.line_spacing)[#text(fill: ctx.tokens.colors.at("muted"), size: 0.9em)[#label:] #value]
+      block(above: 0pt, below: ctx.styles.body.line_spacing, field-line(ctx, key, value))
     }
   }
   (ctx.components.highlight_list)(ctx, entry.highlights)
@@ -340,6 +362,8 @@
     section_table: section_table,
     section_labels: section_labels,
     table_kind: table_kind,
+    field_line: field-line,
+    profile_fields: profile-fields,
   )
   let theme-layout = theme.at("layout", default: none)
   let resolved-components = if theme-layout != none {

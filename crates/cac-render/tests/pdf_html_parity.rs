@@ -24,7 +24,8 @@ const FULL_CV: &str = r#"{
     "location": "London",
     "website": "https://ada.example/",
     "contacts": [{"label": "github.com/ada", "href": "https://github.com/ada"}],
-    "summary": "Writes the first programs."
+    "summary": "Writes the first programs.",
+    "fields": {"nationality": "British", "work-permit": true}
   },
   "sections": [
     {"id": "work", "title": "Experience", "kind": "experience", "entries": [
@@ -66,6 +67,9 @@ const FULL_CV: &str = r#"{
 /// The fields one side or the other used to drop; both must print them.
 const ONCE_MISSING: &[&str] = &[
     "Analyst of engines",
+    "Writes the first programs.",
+    "Nationality: British",
+    "Work Permit: yes",
     "First class",
     "B2",
     "Inventor",
@@ -194,6 +198,45 @@ fn html_shows_everything_each_pdf_family_shows() {
             "the HTML embeds the photo"
         );
     }
+}
+
+/// How many times `needle` appears in `haystack`, whitespace ignored.
+fn count(haystack: &str, needle: &str) -> usize {
+    squeeze(haystack).matches(&squeeze(needle)).count()
+}
+
+#[test]
+fn each_family_prints_a_referees_organization_once() {
+    let cv: CvDocument = serde_json::from_str(FULL_CV).unwrap();
+    for family in FAMILIES {
+        let directory = tempdir().unwrap();
+        let options = project(directory.path(), family);
+        let pdf = test_pdf_text(&cv, &options).unwrap();
+        assert_eq!(
+            count(&pdf, "Royal Society"),
+            1,
+            "the {family} PDF prints the referee's organization once: {pdf}"
+        );
+    }
+}
+
+/// The full CV without the sections a form cannot place.
+fn form_cv() -> CvDocument {
+    let mut cv: Value = serde_json::from_str(FULL_CV).unwrap();
+    cv["sections"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|section| section["kind"] != "references" && section["id"] != "misc");
+    serde_json::from_value(cv).unwrap()
+}
+
+#[test]
+fn the_form_family_prints_organizations_and_profile_fields() {
+    let directory = tempdir().unwrap();
+    let pdf = test_pdf_text(&form_cv(), &project(directory.path(), "form")).unwrap();
+    assert_eq!(count(&pdf, "Analytical Engines"), 1, "{pdf}");
+    assert_eq!(count(&pdf, "University of London"), 1, "{pdf}");
+    assert!(squeeze(&pdf).contains("Nationality:British"), "{pdf}");
 }
 
 #[test]

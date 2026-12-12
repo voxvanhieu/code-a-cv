@@ -640,6 +640,27 @@ fn new_creates_a_project_that_builds_from_any_subfolder() {
 }
 
 #[test]
+fn every_starter_cv_passes_check_with_no_warning() {
+    for format in ["markdown", "yaml", "json", "toml"] {
+        let directory = tempdir().unwrap();
+        Command::cargo_bin("cac")
+            .unwrap()
+            .current_dir(directory.path())
+            .args(["new", "--format", format])
+            .assert()
+            .success();
+        Command::cargo_bin("cac")
+            .unwrap()
+            .current_dir(directory.path())
+            .arg("check")
+            .assert()
+            .success()
+            .stdout("PASS\n")
+            .stderr("");
+    }
+}
+
+#[test]
 fn new_with_a_format_names_the_cv_in_settings() {
     let directory = tempdir().unwrap();
 

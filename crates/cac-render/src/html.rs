@@ -432,7 +432,7 @@ fn css_string(value: &str) -> String {
 fn render_field(label: &str, value: &str, output: &mut String) {
     let _ = write!(
         output,
-        "<div class=\"field\"><span class=\"field-label\">{}</span> {}</div>",
+        "<div class=\"field\"><span class=\"field-label\">{}:</span> {}</div>",
         html_escape::encode_text(label),
         html_escape::encode_text(value)
     );
