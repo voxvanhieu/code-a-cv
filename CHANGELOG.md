@@ -47,6 +47,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Emit the C3 named slots in the rendered view: photo, headline, structured address, open fields, structured periods, scalar dates, location, URL, and tags beside the legacy keys.
 - Show the same profile and entry details in PDF and HTML. The HTML page now prints a language's level and a reference's role, email, phone and note, which every PDF family already printed. The headline prints under the name and an education entry's score under its heading, in both PDF and HTML; neither printed them before. `cac build` embeds the profile photo in the HTML page as a data URI, read through the same project jail as the PDF (PNG, JPEG, GIF or WebP only, so an SVG never reaches the page). A parity test renders one CV through the classic, table, compact and sidebar families and fails when the PDF prints something the HTML page does not.
 
+- Print every profile and entry detail once in each PDF family. Profile open fields (`Nationality: British`) now show under the header in the classic, table, compact, sidebar and form families, as they already did in HTML; a reference's organization prints once instead of twice; the sidebar family prints the profile summary and each sidebar entry's subtitle (a referee's organization); and the form family prints an entry's organization or institution. Field labels end with a colon in HTML as in PDF, and a yes/no field reads `yes` or `no` in both.
+
 ### Themes and layout
 
 - Accept short (`#abc`) and alpha (`#1f4e79cc`) hex colors anywhere a color is allowed; a malformed hex value is reported as an invalid color instead of an unknown token.
