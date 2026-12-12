@@ -193,6 +193,7 @@ for every registered theme.
 For code changes, CI performs these checks:
 
 * Formatting, workspace tests, and Clippy on Linux
+* Workspace tests and Clippy on Windows and macOS
 * Release builds and version smoke tests on Linux x64, Linux ARM64, macOS ARM64, and Windows x64
 * A `cargo-dist` release plan
 
