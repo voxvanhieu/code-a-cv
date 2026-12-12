@@ -60,25 +60,28 @@ accent = "#1f4e79"
 align = "center"
 ```
 
-For layout changes, open `.cac/themes/my-theme/theme.typ` and set a family
-plus overrides. Two supported shapes:
-
-**Pick a family and override style keys** (recommended):
-
-```typst
-#import "/.cac/base.typ" as base
-
-#let theme = base.extend(
-  tokens: (colors: (accent: rgb("1f4e79"))),
-  styles: (header: (alignment: center)),
-)
-```
-
-**Or select a built-in family** (classic, table, compact, sidebar):
+For layout changes, open `.cac/themes/my-theme/theme.typ`. It picks a
+built-in family (classic, table, compact, sidebar, form):
 
 ```typst
 #let theme = (layout: (family: "sidebar"))
 ```
+
+and can override a hook, here a rule under the header:
+
+```typst
+#import "/.cac/base.typ" as base
+
+#let theme = (layout: (
+  family: "classic",
+  header: ctx => {
+    base.header(ctx)
+    line(length: 100%, stroke: 0.5pt + ctx.tokens.colors.accent)
+  },
+))
+```
+
+Style values stay in `theme.toml`.
 
 Render and look:
 

@@ -4,10 +4,10 @@ Themes consume one complete CV data schema and follow one styling contract.
 The [FieldMark authoring contract](../authoring/fieldmark.md) defines how user input maps to
 that schema. Optional source fields may be omitted; the complete view below
 always supplies keys, not fabricated values.
-Import `/.cac/base.typ` and export `theme = base.extend(...)`, or export a
-plain dictionary containing the overrides you need. `tokens`, `styles`, `page`,
-and `components` are optional dictionaries; omitted values inherit the shared
-base defaults. Invalid dictionary types produce a field-specific rendering error.
+A theme's `theme.typ` exports `theme = (layout: (family: "classic", ...))`: a
+layout family plus the hooks it overrides. Style values (fonts, colors, spacing,
+page) belong in the theme's `theme.toml` under `[style]`. A `theme.typ` without
+`layout` fails with an error that names the export it needs.
 
 The renderer supplies CV data through `ctx.cv` and applies user settings before
 calling components. Layouts may be arbitrarily decorative, but must preserve
@@ -18,15 +18,12 @@ Existing manifests should remove the obsolete version field; package metadata
 continues to reject unknown fields. Custom components should tolerate optional
 fields and use generic fallbacks for unfamiliar entry kinds.
 
-## The 0.4 hook contract (landing)
+## The hook contract
 
-Version 0.4 replaces the twelve late-bound components with **four hooks over
-pure helpers**, composed statically. The compiled reference for the signatures
+A layout is **four hooks over pure helpers**, composed statically. The compiled reference for the signatures
 lives in `crates/cac-render/src/typst/contract.typ`, which imports nothing from
 cac and therefore compiles with plain `typst` — editors and `typst watch` can
-check layout code against real signatures. Until the layout-hook task lands,
-the component dictionary below remains the supported authoring surface; 0.4
-accepts it through an adapter for one release.
+check layout code against real signatures.
 
 ```typst
 #let layout = (
@@ -149,7 +146,7 @@ source enum variants.
     base.section_table(ctx, section)
   }
 }
-#let theme = base.extend(components: (section: section))
+#let theme = (layout: (family: "classic", section: section))
 ```
 
 | Helper | Behavior |
@@ -160,7 +157,6 @@ source enum variants.
 | `section_table(ctx, section, headers: none, date_width: 30mm, details_first: auto)` | Complete date/detail rows or concrete generic fallback |
 | `section_labels(ctx, section, label_width: 36mm)` | Skill label/value rows or concrete generic fallback |
 | `table_kind(section)` | Compatible homogeneous entry kind, or `none` |
-| `classic_components(header_rule: false, entry_indent: 0.15in)` | Shared header, section rule, italic secondary text, and indented entries with dates beside titles and full-width details below |
 | `contacts(ctx, separator: " | ")` | Structured contact labels with link targets |
 
 `entry_details` is also a resolved child component. Helpers call resolved rich,
@@ -242,7 +238,7 @@ Themes may dispatch on either value while keeping a complete generic fallback:
     base.section_flow(ctx, section)
   }
 }
-#let theme = base.extend(components: (section: section))
+#let theme = (layout: (family: "classic", section: section))
 ```
 
 Markdown authors write `Kind: certifications` and `Id: credentials` immediately

@@ -14,8 +14,9 @@ Build the CV from this directory:
 cac build
 ```
 
-The theme is committed at `.cac/themes/table-layout/theme.typ`, so the layout
-does not depend on a theme installed in the user's home directory.
+The theme is committed in `.cac/themes/table-layout/`: `theme.typ` picks the
+layout and `theme.toml` holds its style values, so the layout does not depend on
+a theme installed in the user's home directory.
 
 This is a reusable theme with English column labels. Every row must have a
 compatible type before a table is selected. Mixed sections fall back as a whole,
