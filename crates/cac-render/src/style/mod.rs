@@ -4,11 +4,11 @@
 //! the Typst side reads the resolved sheet in the next task, and the
 //! determinism test doubles as the parity proof then.
 
-pub mod legacy;
+pub mod family;
 pub mod resolve;
 pub mod schema;
 
-pub use legacy::{ShimmedSettings, classic_family, shim};
+pub use family::classic_family;
 pub use resolve::resolve_layered;
 pub use schema::{
     ColorOverrides, ColorSpec, DatePosition, EntryStyles, FontSpecs, HeaderAlign, HeaderStyles,
@@ -90,15 +90,10 @@ pub fn default_overrides() -> StyleOverrides {
         entry: Some(EntryStyles {
             date_position: Some(DatePosition::Right),
             subtitle_style: Some(SubtitleStyle::Italic),
-            // The legacy default refuses entry page breaks.
+            // Entries stay on one page unless a sheet says otherwise.
             keep_together: Some(true),
         }),
         locale: Some("en".into()),
-        accent_color: None,
-        body_alignment: None,
-        header_alignment: None,
-        link_underline: None,
-        highlight_bullet: None,
     }
 }
 
@@ -126,13 +121,11 @@ mod tests;
 
 /// Resolve the style sheet for a settings file and theme name: the same
 /// layering the PDF render path uses (defaults, classic family when the
-/// theme is the embedded classic, then the shimmed settings).
+/// theme is the embedded classic, then the settings).
 pub fn resolved_style_for(
     settings: &crate::settings::Settings,
     theme_name: &str,
 ) -> Result<ResolvedStyle, StyleContractError> {
-    let shimmed = legacy::shim(settings);
-    let family = (theme_name == "classic").then(legacy::classic_family);
-    let (resolved, _advisories) = resolve::resolve_layered(family.as_ref(), &shimmed)?;
-    Ok(resolved)
+    let family = (theme_name == "classic").then(classic_family);
+    resolve::resolve_layered(family.as_ref(), &settings.style_layer())
 }

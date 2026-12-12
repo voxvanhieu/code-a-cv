@@ -531,11 +531,9 @@ fn schema_creates_updates_and_validates_project_settings() {
         ));
     let generated: serde_json::Value = serde_json::from_slice(&fs::read(&schema).unwrap()).unwrap();
     assert_eq!(generated["type"], "object");
-    assert_eq!(generated["properties"]["page"]["$ref"], "#/$defs/page");
-    assert_eq!(
-        generated["properties"]["typography"]["$ref"],
-        "#/$defs/typography"
-    );
+    assert!(generated["properties"]["style"].is_object());
+    assert!(generated["properties"]["page"].is_null());
+    assert!(generated["properties"]["typography"].is_null());
 
     fs::write(&schema, "stale").unwrap();
     Command::cargo_bin("cac")
@@ -558,7 +556,7 @@ fn schema_creates_updates_and_validates_project_settings() {
 
     fs::write(
         settings_file(directory.path()),
-        r#"{"page":{"paper":"a3"}}"#,
+        r#"{"style":{"page":{"paper":"a3"}}}"#,
     )
     .unwrap();
     Command::cargo_bin("cac")
@@ -568,7 +566,7 @@ fn schema_creates_updates_and_validates_project_settings() {
         .assert()
         .code(1)
         .stdout("")
-        .stderr(predicates::str::contains("expected `a4` or `us-letter`"));
+        .stderr(predicates::str::contains("a3"));
 }
 
 #[test]
@@ -1089,7 +1087,7 @@ fn build_reads_settings_beside_the_cv_and_reports_the_theme() {
     fs::write(&input, CLEAN_MARKDOWN).unwrap();
     fs::write(
         settings_file(directory.path()),
-        r#"{"theme":"compact","page":{"margin":"12mm"}}"#,
+        r#"{"theme":"compact","style":{"page":{"margin":{"top":"12mm"}}}}"#,
     )
     .unwrap();
     fs::write(

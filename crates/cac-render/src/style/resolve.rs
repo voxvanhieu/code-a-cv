@@ -4,8 +4,6 @@
 //! [`ResolvedStyle`] — concrete lengths with unit tags and hex colors, so
 //! neither renderer evaluates a string. Precedence is what it has always
 //! been: the user's settings win, then the theme, then the built-ins.
-//! Deprecated 0.3 spellings inside a layer are resolved by
-//! `super::legacy::shim` before they reach here.
 
 use super::schema::{
     ColorOverrides, ColorSpecs, EntryStyles, FontSpecs, HeaderStyles, HeadingSlot, HeadingStyles,
@@ -442,31 +440,15 @@ pub fn resolve(
     materialize(&merged)
 }
 
-/// A resolver note that is not an error: deprecated spellings in use.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct StyleAdvisory {
-    pub message: String,
-}
-
-/// Resolve, collecting deprecation advisories from the shim.
+/// Resolve the defaults, then the theme layer, then the settings layer.
 pub fn resolve_layered(
     theme: Option<&StyleOverrides>,
-    settings: &super::legacy::ShimmedSettings,
-) -> Result<(ResolvedStyle, Vec<StyleAdvisory>), StyleContractError> {
+    settings: &StyleOverrides,
+) -> Result<ResolvedStyle, StyleContractError> {
     let empty = StyleOverrides::default();
     let theme = theme.unwrap_or(&empty);
-    let merged = overlay(
+    materialize(&overlay(
         &overlay(&super::default_overrides(), theme),
-        &settings.style,
-    );
-    let resolved = materialize(&merged)?;
-    Ok((
-        resolved,
-        settings
-            .warnings
-            .iter()
-            .cloned()
-            .map(|message| StyleAdvisory { message })
-            .collect(),
+        settings,
     ))
 }

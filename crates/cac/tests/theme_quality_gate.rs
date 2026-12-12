@@ -196,7 +196,7 @@ fn archive_contains_exact_manifest_bytes_hashes_and_normalized_entries() {
     let settings_path = settings_file(root.path());
     let mut settings: serde_json::Value =
         serde_json::from_slice(&fs::read(&settings_path).unwrap()).unwrap();
-    settings["page"] = serde_json::json!({"paper": "us-letter"});
+    settings["style"] = serde_json::json!({"page": {"paper": "us-letter"}});
     fs::write(settings_path, serde_json::to_vec(&settings).unwrap()).unwrap();
     let theme = root.path().join(".cac/themes/portfolio");
     fs::create_dir_all(theme.join("assets/日本語")).unwrap();

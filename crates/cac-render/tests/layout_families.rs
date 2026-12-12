@@ -210,7 +210,7 @@ fn sparse_settings_still_override_a_family() {
     .unwrap();
     let cv: CvDocument = serde_json::from_str(MINIMAL).unwrap();
     let settings: Settings =
-        serde_json::from_str(r#"{"theme":"compact","typography":{"font_size":"11pt"}}"#).unwrap();
+        serde_json::from_str(r#"{"theme":"compact","style":{"text":{"size":"11pt"}}}"#).unwrap();
     let rendered = render_pdf_with_options(
         &cv,
         &RenderOptions {

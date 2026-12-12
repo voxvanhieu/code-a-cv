@@ -227,10 +227,14 @@ fn table_selection_checks_every_row_and_preserves_child_style_overrides() {
     let cv = serde_json::from_str(include_str!("../fixtures/shared/complete.json")).unwrap();
     let settings = serde_json::from_value(serde_json::json!({
         "theme": "checked",
-        "typography": {"font": "Libertinus Serif"},
-        "spacing": {"entry": "17pt", "section_heading": "9pt"},
-        "pagination": {"allow_entry_page_break": true},
-        "style": {"highlight_bullet": "+", "header_alignment": "right", "link_underline": false}
+        "style": {
+            "fonts": {"body": "Libertinus Serif"},
+            "spacing": {"entry": "17pt", "heading_gap": "9pt"},
+            "entry": {"keep_together": false},
+            "lists": {"bullet": "+"},
+            "header": {"align": "right"},
+            "links": {"underline": false}
+        }
     }))
     .unwrap();
     cac_render::render_pdf_with_options(

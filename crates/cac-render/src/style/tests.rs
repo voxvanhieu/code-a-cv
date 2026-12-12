@@ -56,63 +56,19 @@ fn defaults_round_trip_through_json() {
 }
 
 #[test]
-fn legacy_map_covers_all_twenty_style_keys() {
-    let legacy_keys: Vec<&str> = schema::LEGACY_SETTINGS_MAP
-        .iter()
-        .map(|entry| entry.old)
-        .collect();
-    assert_eq!(
-        legacy_keys,
-        [
-            "page.paper",
-            "page.margin",
-            "page.margins.top",
-            "page.margins.bottom",
-            "page.margins.left",
-            "page.margins.right",
-            "typography.font",
-            "typography.heading_font",
-            "typography.font_size",
-            "typography.line_spacing",
-            "style.accent_color",
-            "style.body_alignment",
-            "style.header_alignment",
-            "style.link_underline",
-            "style.highlight_bullet",
-            "spacing.list_item",
-            "spacing.section",
-            "spacing.section_heading",
-            "spacing.entry",
-            "pagination.allow_entry_page_break",
-        ]
-    );
-    // Project settings are not style keys and must not appear in the map.
-    for key in ["root", "naming", "theme", "themeProject"] {
+fn the_0_3_settings_keys_are_rejected() {
+    for source in [
+        r#"{"typography": {"font_size": "10pt"}}"#,
+        r#"{"page": {"paper": "a4"}}"#,
+        r#"{"spacing": {"entry": "1em"}}"#,
+        r#"{"pagination": {"allow_entry_page_break": true}}"#,
+        r##"{"style": {"accent_color": "#1f4e79"}}"##,
+    ] {
         assert!(
-            schema::legacy_key(key).is_none(),
-            "`{key}` is a project key, not a style key"
+            serde_json::from_str::<crate::Settings>(source).is_err(),
+            "{source} should be rejected"
         );
     }
-}
-
-#[test]
-fn legacy_map_targets_use_known_groups() {
-    const GROUPS: [&str; 11] = [
-        "page", "fonts", "colors", "text", "header", "headings", "spacing", "lists", "links",
-        "entry", "locale",
-    ];
-    for entry in schema::LEGACY_SETTINGS_MAP {
-        let group = entry.new.split('.').next().expect("new key has a group");
-        assert!(
-            GROUPS.contains(&group),
-            "`{}` targets unknown group `{group}`",
-            entry.old
-        );
-    }
-    // The inverted mapping is flagged so the shim flips the boolean.
-    let page_break = schema::legacy_key("pagination.allow_entry_page_break").unwrap();
-    assert_eq!(page_break.note, "inverted");
-    assert_eq!(page_break.new, "entry.keep_together");
 }
 
 #[test]

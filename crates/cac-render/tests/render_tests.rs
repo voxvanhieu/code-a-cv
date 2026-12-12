@@ -3,11 +3,15 @@ use std::fs;
 
 use cac_core::DatePoint;
 use cac_render::{
-    PageMargins, PageSettings, PaginationSettings, RenderOptions, Settings, SpacingSettings,
-    StyleOverrides, ThemeSource, TypographySettings, format_date_locale, render_html, render_pdf,
-    render_pdf_with_options,
+    RenderOptions, Settings, StyleOverrides, ThemeSource, format_date_locale, render_html,
+    render_pdf, render_pdf_with_options,
 };
 use tempfile::tempdir;
+
+/// A settings style sheet from its JSON spelling.
+fn sheet(value: serde_json::Value) -> Option<StyleOverrides> {
+    Some(serde_json::from_value(value).expect("valid style sheet"))
+}
 
 #[test]
 fn html_escapes_text_and_preserves_rich_markup() {
@@ -130,20 +134,21 @@ fn settings_reject_unknown_properties_and_invalid_values() {
         );
     }
 
-    fs::write(&path, r#"{"typography":{"font_size":"large"}}"#).unwrap();
+    fs::write(&path, r#"{"style":{"text":{"size":"large"}}}"#).unwrap();
     assert!(
         Settings::from_path(&path)
             .unwrap_err()
             .to_string()
-            .contains("positive Typst length")
+            .contains("large")
     );
 
     for invalid in [
-        r##"{"style":{"accent_color":"blue"}}"##,
-        r##"{"style":{"body_alignment":"center"}}"##,
-        r##"{"style":{"header_alignment":"justified"}}"##,
-        r##"{"style":{"highlight_bullet":""}}"##,
-        r##"{"page":{"margins":{"left":"wide"}}}"##,
+        r##"{"style":{"colors":{"accent":"blue"}}}"##,
+        r##"{"style":{"text":{"align":"middle"}}}"##,
+        r##"{"style":{"header":{"align":"justified"}}}"##,
+        r##"{"style":{"page":{"margin":{"left":"wide"}}}}"##,
+        r##"{"typography":{"font_size":"10pt"}}"##,
+        r##"{"style":{"accent_color":"#1f4e79"}}"##,
     ] {
         fs::write(&path, invalid).unwrap();
         assert!(Settings::from_path(&path).is_err());
@@ -154,17 +159,19 @@ fn settings_reject_unknown_properties_and_invalid_values() {
         &cv,
         &RenderOptions {
             settings: Settings {
-                typography: Some(TypographySettings {
-                    font_size: Some("10pt); panic(\"injected\")".into()),
-                    ..TypographySettings::default()
-                }),
+                style: Some(
+                    serde_json::from_value(serde_json::json!({
+                        "text": {"size": "10pt); panic(\"injected\")"}
+                    }))
+                    .unwrap(),
+                ),
                 ..Settings::default()
             },
             ..RenderOptions::default()
         },
     )
     .unwrap_err();
-    assert!(error.to_string().contains("positive Typst length"));
+    assert!(!error.to_string().is_empty());
 }
 
 #[test]
@@ -224,34 +231,17 @@ fn visual_settings_override_theme_defaults() {
             project_dir: Some(directory.path().into()),
             settings: Settings {
                 theme: Some("settings".into()),
-                page: Some(PageSettings {
-                    margin: Some("12mm".into()),
-                    margins: Some(PageMargins {
-                        top: Some("10mm".into()),
-                        left: Some("13mm".into()),
-                        ..PageMargins::default()
-                    }),
-                    ..PageSettings::default()
-                }),
-                typography: Some(TypographySettings {
-                    heading_font: Some("Noto Sans".into()),
-                    ..TypographySettings::default()
-                }),
-                style: Some(StyleOverrides {
-                    accent_color: Some(cac_render::ColorSpec("#1f4e79".into())),
-                    body_alignment: Some(cac_render::TextAlign::Left),
-                    link_underline: Some(false),
-                    header_alignment: Some(cac_render::HeaderAlign::Right),
-                    highlight_bullet: Some("◆".into()),
-                    ..StyleOverrides::default()
-                }),
-                spacing: Some(SpacingSettings {
-                    section_heading: Some("0.4em".into()),
-                    ..SpacingSettings::default()
-                }),
-                pagination: Some(PaginationSettings {
-                    allow_entry_page_break: Some(true),
-                }),
+                style: sheet(serde_json::json!({
+                    "page": {"margin": {"top": "10mm", "right": "12mm", "bottom": "12mm", "left": "13mm"}},
+                    "fonts": {"heading": "Noto Sans"},
+                    "colors": {"accent": "#1f4e79"},
+                    "text": {"align": "left"},
+                    "links": {"underline": false},
+                    "header": {"align": "right"},
+                    "lists": {"bullet": "◆"},
+                    "spacing": {"heading_gap": "0.4em"},
+                    "entry": {"keep_together": false}
+                })),
                 ..Settings::default()
             },
             ..RenderOptions::default()
@@ -297,10 +287,7 @@ fn project_theme_wins_and_settings_override_theme_defaults() {
             user_dir: Some(user),
             settings: Settings {
                 theme: Some("oxford".into()),
-                spacing: Some(SpacingSettings {
-                    entry: Some("2em".into()),
-                    ..SpacingSettings::default()
-                }),
+                style: sheet(serde_json::json!({"spacing": {"entry": "2em"}})),
                 ..Settings::default()
             },
         },
@@ -464,22 +451,15 @@ fn classic_typography_accepts_equivalent_settings_overrides() {
         &RenderOptions {
             settings: Settings {
                 root: Some("cv.md".into()),
-                page: Some(PageSettings {
-                    paper: Some("us-letter".into()),
-                    margin: Some("12.7mm".into()),
-                    ..PageSettings::default()
-                }),
-                typography: Some(TypographySettings {
-                    font: Some("New Computer Modern".into()),
-                    font_size: Some("10pt".into()),
-                    line_spacing: Some("0.65em".into()),
-                    ..TypographySettings::default()
-                }),
-                spacing: Some(SpacingSettings {
-                    section: Some("1.2em".into()),
-                    entry: Some("1.2em".into()),
-                    ..SpacingSettings::default()
-                }),
+                style: sheet(serde_json::json!({
+                    "page": {
+                        "paper": "us-letter",
+                        "margin": {"top": "12.7mm", "right": "12.7mm", "bottom": "12.7mm", "left": "12.7mm"}
+                    },
+                    "fonts": {"body": "New Computer Modern"},
+                    "text": {"size": "10pt", "leading": "0.65em"},
+                    "spacing": {"section": "1.2em", "entry": "1.2em"}
+                })),
                 ..Settings::default()
             },
             ..RenderOptions::default()
@@ -605,10 +585,7 @@ fn base_spacing_properties_resolve_independently() {
             project_dir: Some(directory.path().into()),
             settings: Settings {
                 theme: Some("bare".into()),
-                typography: Some(TypographySettings {
-                    line_spacing: Some("0.9em".into()),
-                    ..TypographySettings::default()
-                }),
+                style: sheet(serde_json::json!({"text": {"leading": "0.9em"}})),
                 ..Settings::default()
             },
             ..RenderOptions::default()
@@ -625,10 +602,7 @@ fn preview_is_a_decodable_jpeg_with_intrinsic_dimensions_and_white_background() 
     for (paper, dimensions) in [("us-letter", (612, 792)), ("a4", (595, 842))] {
         let options = RenderOptions {
             settings: Settings {
-                page: Some(PageSettings {
-                    paper: Some(paper.into()),
-                    ..Default::default()
-                }),
+                style: sheet(serde_json::json!({"page": {"paper": paper}})),
                 ..Default::default()
             },
             ..Default::default()

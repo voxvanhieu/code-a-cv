@@ -166,15 +166,15 @@ fn prepare(cv: &CvDocument, options: &RenderOptions) -> Result<Prepared, RenderE
     render_settings.naming = None;
     render_settings.theme = None;
     render_settings.theme_project = None;
-    let shimmed = crate::style::legacy::shim(&render_settings);
+    let settings_layer = render_settings.style_layer();
     let theme_uses_components = theme_exports_components(&resolved, &render_settings, options)?;
     if theme_uses_components {
         eprintln!(
             "NOTE legacy component themes are deprecated; migrate to layout hooks or theme.toml"
         );
     }
-    let family = (theme_name == "classic" && !theme_uses_components)
-        .then(crate::style::legacy::classic_family);
+    let family =
+        (theme_name == "classic" && !theme_uses_components).then(crate::style::classic_family);
     // The theme layer: the family's values, then the theme's own
     // `[style]`; the user's settings still win over both.
     let theme_layer = match (family, manifest.as_ref()) {
@@ -184,13 +184,10 @@ fn prepare(cv: &CvDocument, options: &RenderOptions) -> Result<Prepared, RenderE
         )),
         (family, None) => family,
     };
-    let (style_sheet, advisories) =
-        crate::style::resolve::resolve_layered(theme_layer.as_ref(), &shimmed).map_err(
-            |error| RenderError::Settings(crate::settings::SettingsError::Style(error.to_string())),
-        )?;
-    for advisory in &advisories {
-        eprintln!("NOTE {}", advisory.message);
-    }
+    let style_sheet = crate::style::resolve::resolve_layered(theme_layer.as_ref(), &settings_layer)
+        .map_err(|error| {
+            RenderError::Settings(crate::settings::SettingsError::Style(error.to_string()))
+        })?;
     let assets = collect_assets(
         cv.profile.photo.as_deref(),
         project_root(options).as_deref(),
@@ -205,7 +202,7 @@ fn prepare(cv: &CvDocument, options: &RenderOptions) -> Result<Prepared, RenderE
             // Sparse: only the keys settings set, with lengths already in
             // the (value, unit) form the bridge reads. Unset keys must not
             // clobber the family values beneath them.
-            settings_style: serde_json::to_vec(&renderer_style_json(&shimmed.style))?,
+            settings_style: serde_json::to_vec(&renderer_style_json(&settings_layer))?,
             document_date: document_date_json(&render_settings),
             components: crate::theme::component_registry(&components),
         },
@@ -463,8 +460,7 @@ pub fn style_sheet_json(settings: &Settings, theme_name: &str) -> Result<String,
 /// The sparse settings layer JSON (`/.cac/settings-style.json`), with
 /// lengths already in the (value, unit) form the bridge reads.
 pub fn settings_style_json(settings: &Settings) -> Result<String, SettingsError> {
-    let shimmed = crate::style::legacy::shim(settings);
-    serde_json::to_vec(&renderer_style_json(&shimmed.style))
+    serde_json::to_vec(&renderer_style_json(&settings.style_layer()))
         .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
         .map_err(|error| SettingsError::Style(error.to_string()))
 }
