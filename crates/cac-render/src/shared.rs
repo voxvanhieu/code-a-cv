@@ -297,19 +297,22 @@ fn check_content(
     Ok(())
 }
 
-/// The region a section lands in: the region naming its id or kind, else
-/// the one holding `*`, else the rest of the page.
+/// The region a section lands in: the region naming its id, else the one
+/// naming its kind, else the one holding `*`, else the rest of the page.
+/// An id is the more specific name, so it wins over the kind.
 fn region_of<'a>(section: &Value, regions: &'a BTreeMap<String, Vec<String>>) -> &'a str {
-    let id = section["id"].as_str().unwrap_or_default();
-    let kind = section["kind"].as_str().unwrap_or_default();
-    let named = |wanted: &dyn Fn(&str) -> bool| {
+    let holding = |name: &str| {
         regions
             .iter()
-            .find(|(_, placed)| placed.iter().any(|item| wanted(item)))
+            .find(|(_, placed)| placed.iter().any(|item| item == name))
             .map(|(region, _)| region.as_str())
     };
-    named(&|item| item == id || item == kind)
-        .or_else(|| named(&|item| item == "*"))
+    [&section["id"], &section["kind"]]
+        .into_iter()
+        .filter_map(Value::as_str)
+        .filter(|name| !name.is_empty())
+        .find_map(holding)
+        .or_else(|| holding("*"))
         .unwrap_or("")
 }
 

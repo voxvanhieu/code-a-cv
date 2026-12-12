@@ -233,6 +233,25 @@ fn regions_place_sections_by_id_or_kind_before_the_catch_all() {
 }
 
 #[test]
+fn a_region_naming_the_id_wins_over_one_naming_the_kind() {
+    let regions = BTreeMap::from([
+        ("sidebar".to_string(), vec!["skills".to_string()]),
+        (
+            "wide".to_string(),
+            vec!["tools".to_string(), "*".to_string()],
+        ),
+    ]);
+    assert_eq!(
+        region_of(&section("tools", "skills", "Tools"), &regions),
+        "wide"
+    );
+    assert_eq!(
+        region_of(&section("languages", "skills", "Languages"), &regions),
+        "sidebar"
+    );
+}
+
+#[test]
 fn order_is_checked_within_each_region_only() {
     let regions = BTreeMap::from([
         ("main".to_string(), vec!["*".to_string()]),
