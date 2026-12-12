@@ -96,6 +96,9 @@
           block[#contact.label]
         }
       }
+      // The profile's open fields (Nationality, Visa, ...) under the
+      // contacts, as the built-in families print them.
+      text(size: 0.9em, (h.profile_fields)(ctx))
       v(0.9em)
       if ctx.cv.profile.summary != none {
         block[#h.at("rich")(ctx, ctx.cv.profile.summary)]
