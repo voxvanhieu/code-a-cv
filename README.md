@@ -87,7 +87,7 @@ for authoring, settings, and output options.
 | Change a setting           | `cac set page.paper a4`       | [Building and settings](docs/authoring/building.md#project-settings)                     |
 | Find what stops a build    | `cac doctor`                  | [Checking the project](docs/authoring/checking-and-formatting.md#check-the-project)      |
 | Build a version of the CV  | `cac build backend`           | [CV folders and variants](docs/authoring/cv-folders.md)                                  |
-| Convert source formats     | `cac convert cv.md --to json` | [Conversion](docs/authoring/conversion.md)                                               |
+| Convert source formats     | `cac convert cv.md --format json` | [Conversion](docs/authoring/conversion.md)                                               |
 
 See [FieldMark syntax](docs/authoring/fieldmark.md) for headings and optional fields,
 and [example projects](docs/examples/README.md) for complete CVs and rendered results.

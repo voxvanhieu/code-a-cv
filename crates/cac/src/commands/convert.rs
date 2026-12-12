@@ -9,7 +9,7 @@ use crate::error::Result;
 use crate::source::{is_stdio, print_result, read_cv, write_stdout};
 
 pub const ABOUT: &str = "Convert a CV to another source format";
-pub const AFTER_HELP: &str = "Examples:\n  cac convert cv.md --to json\n  cac convert cv.yaml --to markdown -o cv.md\n  cat cv.json | cac convert - --input-format json --to toml";
+pub const AFTER_HELP: &str = "Examples:\n  cac convert cv.md --format json\n  cac convert cv.yaml -f markdown -o cv.md\n  cat cv.json | cac convert - --input-format json -f toml";
 
 #[derive(ClapArgs)]
 pub struct Args {
@@ -23,12 +23,17 @@ pub struct Args {
     )]
     input_format: Option<CvFormat>,
     #[arg(
-        long,
+        short = 'f',
+        long = "format",
         value_name = "FORMAT",
         value_enum,
+        required_unless_present = "to",
         help = "Set the output format"
     )]
-    to: CvFormat,
+    format: Option<CvFormat>,
+    /// The 0.3 spelling of `--format`, kept for one release.
+    #[arg(long, value_enum, hide = true, conflicts_with = "format")]
+    to: Option<CvFormat>,
     #[arg(
         short,
         long,
@@ -40,7 +45,17 @@ pub struct Args {
 
 pub fn run(args: Args) -> Result<()> {
     let cv = read_cv(&args.input, args.input_format)?;
-    let content = match args.to {
+    let format = match (args.format, args.to) {
+        (Some(format), _) => format,
+        (None, Some(format)) => {
+            eprintln!(
+                "NOTE `cac convert --to` is now `--format`; the old spelling goes in a later release"
+            );
+            format
+        }
+        (None, None) => unreachable!("clap requires --format or --to"),
+    };
+    let content = match format {
         CvFormat::Markdown => to_markdown_checked(&cv)?,
         CvFormat::Yaml => serde_yaml_ng::to_string(&cv)?,
         CvFormat::Json => serde_json::to_string_pretty(&cv)?,

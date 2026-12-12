@@ -3,10 +3,10 @@
 [Usage guide](README.md)
 
 ```sh
-cac convert cv.md --to json -o cv.json
-cac convert cv.yaml --to markdown -o cv.md
-cac convert cv.json --to toml -o cv.toml
-cac convert resume.json --input-format jsonresume --to markdown -o imported.md
+cac convert cv.md --format json -o cv.json
+cac convert cv.yaml --format markdown -o cv.md
+cac convert cv.json --format toml -o cv.toml
+cac convert resume.json --input-format jsonresume --format markdown -o imported.md
 ```
 
 Supported format names are `markdown`, `json`, `yaml`, `toml`, and `jsonresume`.

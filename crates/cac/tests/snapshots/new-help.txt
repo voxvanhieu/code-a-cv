@@ -6,13 +6,13 @@ Arguments:
   [DIR]  Create the project in DIR, making it if needed [default: .]
 
 Options:
-      --from <FILE>      Import a JSON Resume file instead of the starter; use - for stdin
-      --format <FORMAT>  Set the CV source format [default: markdown] [possible values: markdown, yaml, json, toml]
-      --force            Replace an existing CV and settings
-  -h, --help             Print help
+      --from <FILE>            Import a JSON Resume file instead of the starter; use - for stdin
+      --input-format <FORMAT>  Set the CV source format [default: markdown] [possible values: markdown, yaml, json, toml]
+      --force                  Replace an existing CV and settings
+  -h, --help                   Print help
 
 Examples:
   cac new my-cv
   cac new
-  cac new --format yaml
+  cac new --input-format yaml
   cac new my-cv --from resume.json

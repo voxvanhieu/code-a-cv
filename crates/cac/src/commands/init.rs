@@ -10,7 +10,7 @@ use crate::project;
 use crate::source::{print_result, read_source};
 
 pub const ABOUT: &str = "Start a CV project: a short starter CV and .cac/settings.json";
-pub const AFTER_HELP: &str = "Examples:\n  cac new my-cv\n  cac new\n  cac new --format yaml\n  cac new my-cv --from resume.json";
+pub const AFTER_HELP: &str = "Examples:\n  cac new my-cv\n  cac new\n  cac new --input-format yaml\n  cac new my-cv --from resume.json";
 
 #[derive(Clone, Copy, ValueEnum)]
 enum Format {
@@ -52,14 +52,28 @@ pub struct Args {
         default_value = "markdown",
         help = "Set the CV source format"
     )]
-    format: Format,
+    input_format: Format,
+    /// The 0.3 spelling of `--input-format`, kept for one release.
+    #[arg(
+        long = "format",
+        value_enum,
+        hide = true,
+        conflicts_with = "input_format"
+    )]
+    format: Option<Format>,
     #[arg(long, help = "Replace an existing CV and settings")]
     force: bool,
 }
 
-pub fn run(args: Args) -> Result<()> {
+pub fn run(mut args: Args) -> Result<()> {
+    if let Some(format) = args.format {
+        eprintln!(
+            "NOTE `cac new --format` is now `--input-format`; the old spelling goes in a later release"
+        );
+        args.input_format = format;
+    }
     let root = args.directory;
-    let file_name = args.format.file_name();
+    let file_name = args.input_format.file_name();
     let cv_path = root.join(file_name);
     let settings_path = root.join(project::SETTINGS);
     if !args.force {
@@ -69,7 +83,7 @@ pub fn run(args: Args) -> Result<()> {
             }
         }
     }
-    let content = match (args.from, args.format) {
+    let content = match (args.from, args.input_format) {
         // The starter is written as-is so its comments survive.
         (None, Format::Markdown) => cac_io::COMPACT_STARTER_MARKDOWN.to_owned(),
         (from, format) => {
