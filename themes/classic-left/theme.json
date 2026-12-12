@@ -15,8 +15,12 @@
       "sha256": "bcb784613b7938e3006283dac6341fe7a09bbf631449befed92c380a6acb1ef0"
     },
     {
+      "path": "theme.toml",
+      "sha256": "523b0937820987054e7d01ad19d7f35ed8aee3b7cb6c62943d9a5a2eb7392f12"
+    },
+    {
       "path": "theme.typ",
-      "sha256": "9a26fe3a41c8391163f825cdb44e54bd72b0706a36d7c0bdc097c8eec47b82d9"
+      "sha256": "5e8eddd3a1ddc1a62ec3e920d7369ee01c61e413c3ee306f3b954078f168bb9e"
     }
   ]
 }
