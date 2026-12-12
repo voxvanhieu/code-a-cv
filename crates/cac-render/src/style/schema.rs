@@ -486,6 +486,7 @@ pub struct LayoutSpec {
     /// Full-bleed artwork per page; PDF only, paths relative to the theme.
     pub backgrounds: Option<BackgroundSpecs>,
     /// Region name to the section kinds or ids it places; `*` catches the rest.
+    /// Each kind, id and `*` belongs to one region.
     /// `cac theme test --shared` checks section order within each region.
     pub regions: BTreeMap<String, Vec<String>>,
     pub options: LayoutOptions,
