@@ -181,3 +181,43 @@ fn shared_gate_reports_a_broken_theme_manifest() {
     assert!(error.message.contains("theme.toml"), "{error}");
     assert!(error.message.contains("places `*` in both"), "{error}");
 }
+
+/// A theme that draws its skills sidebar before the main column.
+const SIDEBAR_FIRST: &str = r#"
+#import "/.cac/base.typ" as base
+#let document(ctx) = {
+  let sidebar = ctx.cv.sections.filter(section => section.kind == "skills")
+  let main = ctx.cv.sections.filter(section => section.kind != "skills")
+  (base.components.document)((..ctx, cv: (..ctx.cv, sections: sidebar + main)))
+}
+#let theme = base.extend(components: (document: document))
+"#;
+
+#[test]
+fn shared_gate_checks_order_within_declared_regions() {
+    let directory = tempdir().unwrap();
+    let target = directory.path().join("themes/sidebar");
+    fs::create_dir_all(&target).unwrap();
+    fs::write(target.join("theme.typ"), SIDEBAR_FIRST).unwrap();
+    let options = RenderOptions {
+        project_dir: Some(directory.path().into()),
+        settings: Settings {
+            theme: Some("sidebar".into()),
+            ..Settings::default()
+        },
+        ..RenderOptions::default()
+    };
+    // Read across the page, the sidebar breaks source order.
+    let error = test_shared_theme(&options)
+        .err()
+        .expect("undeclared sidebar fails");
+    assert!(error.message.contains("section order changed"), "{error}");
+    assert!(!error.message.contains("in region"), "{error}");
+
+    fs::write(
+        target.join("theme.toml"),
+        "[theme]\nname = \"sidebar\"\n\n[layout.regions]\nsidebar = [\"skills\"]\nmain = [\"*\"]\n",
+    )
+    .unwrap();
+    test_shared_theme(&options).unwrap();
+}
