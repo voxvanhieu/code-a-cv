@@ -75,6 +75,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Enforce the formatter fixed point in CI: a job formats the five Markdown examples with `cac fmt`, then asserts Prettier and markdownlint are no-ops over them.
 - Document every public type, function and constant in the library crates, and give each `unwrap` outside tests a message that names what makes it safe. The style and theme schemas now describe their enum values.
 - Add the ten-minute first-theme tutorial (`docs/authoring/your-first-theme.md`) and the ordered improvement roadmap (`docs/development/improvement-roadmap.md`).
+- Test that every `cac` command in `README.md` and `docs/authoring/` runs as shown, against a sample project with the repository's themes. This found that the getting-started page still used the removed `cac new --format`; it now shows `--input-format`.
 
 ### Command line
 
