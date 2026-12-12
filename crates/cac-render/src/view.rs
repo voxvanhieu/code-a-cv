@@ -239,8 +239,9 @@ fn metadata_view(kind: &EntryKind) -> Vec<MetadataView> {
         });
     }
     if let EntryKind::Reference(value) = kind {
+        // The organization is the entry's secondary line, which every
+        // family prints, so it is not repeated here.
         for text in [
-            value.organization.as_ref().map(|o| o.plain()),
             value.role.clone(),
             value.email.clone(),
             value.phone.clone(),

@@ -209,8 +209,12 @@ within each region, so a sidebar drawn before the main column passes.
 Renderer tests also exercise unknown kinds at the view boundary and
 helper selection. These checks do not prove glyph appearance, clipping, or every
 possible override. Review representative PDFs and source before registry admission.
-Workspace tests run the same corpus for embedded classic, every registry entry,
-and the table example; CI runs for theme-only changes as well as code changes.
+Workspace tests run the same corpus for embedded classic, every universal theme
+in `themes/index.json` and `themes/index.v2.json`, and the table example. Form
+themes reject sections they cannot place, so each one listed under `forms`
+instead renders its own sample, `crates/cac-render/fixtures/forms/NAME.md`, and
+the test fails when a form has no sample or drops the name or an entry
+heading. CI runs for theme-only changes as well as code changes.
 
 The reference-theme migration was visually checked using the registry previews,
 complete and settings fixtures, mixed fallback, and continuation pages from the

@@ -310,6 +310,7 @@ mod tests {
             variant: variant.map(str::to_owned),
             notes: Vec::new(),
             locale: None,
+            locations: folder::Locations::default(),
         }
     }
 

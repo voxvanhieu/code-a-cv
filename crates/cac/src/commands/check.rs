@@ -42,17 +42,17 @@ pub fn run(args: Args) -> Result<()> {
     let project =
         crate::project::Project::discover(&crate::project::start_for(args.input.as_deref()))?;
     let loaded = crate::folder::load_input(&project, args.input.as_deref(), args.input_format)?;
-    let cv = loaded.cv;
+    let cv = &loaded.cv;
     if args.explain {
-        println!("{}", serde_json::to_string_pretty(&cv)?);
+        println!("{}", serde_json::to_string_pretty(cv)?);
     }
-    let mut diagnostics = check_content(&cv);
+    let mut diagnostics = check_content(cv);
     let mut packs = Vec::new();
     for path in &args.pack {
         packs.push(load_pack(path)?);
     }
-    diagnostics.extend(cac_check::packs::check_packs(&cv, &packs));
-    diagnostics.extend(component_diagnostics(&cv, &project)?);
+    diagnostics.extend(cac_check::packs::check_packs(cv, &packs));
+    diagnostics.extend(component_diagnostics(cv, &project)?);
     diagnostics.extend(loaded.notes.into_iter().map(|note| cac_check::Diagnostic {
         severity: Severity::Warning,
         code: "folder",
@@ -60,7 +60,8 @@ pub fn run(args: Args) -> Result<()> {
         message: note,
     }));
     // Diagnostics go to stderr like a compiler's, so stdout carries only
-    // the explained fields and the final PASS or FAIL line.
+    // the explained fields and the final PASS or FAIL line. Each names the
+    // file and line it is about, then what to do.
     for diagnostic in &diagnostics {
         let severity = match diagnostic.severity {
             Severity::Warning => "warning",
@@ -68,7 +69,9 @@ pub fn run(args: Args) -> Result<()> {
         };
         eprintln!(
             "{severity}[{}] {}: {}",
-            diagnostic.code, diagnostic.path, diagnostic.message
+            diagnostic.code,
+            loaded.locations.of(cv, &diagnostic.path),
+            diagnostic.message
         );
     }
     let errors = diagnostics
