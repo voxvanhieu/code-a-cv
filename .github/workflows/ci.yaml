@@ -105,6 +105,25 @@ jobs:
       - run: cargo test --workspace --all-features --locked
       - run: cargo clippy --workspace --all-features --all-targets --locked -- -D warnings
 
+  quality-macos:
+    name: Test and lint (macOS)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install pinned Rust toolchain
+        run: rustup show
+      # v2.9.2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        if: github.event_name == 'pull_request'
+        with:
+          key: quality-macos
+      - run: cargo test --workspace --all-features --locked
+      - run: cargo clippy --workspace --all-features --all-targets --locked -- -D warnings
+
   build:
     name: Build cac (${{ matrix.target }})
     needs: changes
@@ -184,6 +203,7 @@ jobs:
       - quality
       - formatter
       - quality-windows
+      - quality-macos
       - build
     if: always()
     runs-on: ubuntu-22.04
@@ -197,6 +217,7 @@ jobs:
           FORMATTER_RESULT: ${{ needs.formatter.result }}
           QUALITY_RESULT: ${{ needs.quality.result }}
           WINDOWS_RESULT: ${{ needs.quality-windows.result }}
+          MACOS_RESULT: ${{ needs.quality-macos.result }}
         shell: bash
         run: |
           test "${DETECTION_RESULT}" = "success"
@@ -206,6 +227,7 @@ jobs:
             test "${BUILD_RESULT}" = "success"
             test "${FORMATTER_RESULT}" = "success"
             test "${WINDOWS_RESULT}" = "success"
+            test "${MACOS_RESULT}" = "success"
           else
             test "${CODE_CHANGED}" = "false"
           fi

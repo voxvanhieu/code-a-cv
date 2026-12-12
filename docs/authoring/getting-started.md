@@ -9,22 +9,19 @@ See [FieldMark](fieldmark.md) for the writing rules.
 
 ## Structured sources
 
-Choose one of these commands:
+Pass the format with `--input-format` (`json`, `yaml` or `toml`):
 
 ```sh
-cac new my-cv --format json
-cac new my-cv --format yaml
-cac new my-cv --format toml
+cac new my-cv --input-format yaml
 ```
 
-Each creates a starter in the selected format and configures it as the project
-root. Use named fields in structured sources; rich-text values support the same
+This creates a starter in that format and configures it as the project root. Use named fields in structured sources; rich-text values support the same
 inline formatting as FieldMark.
 
 ## Import JSON Resume
 
 ```sh
-cac new my-cv --from resume.json
+cac new imported-cv --from resume.json
 ```
 
 This imports the supported JSON Resume subset into a new project. Supported

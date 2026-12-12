@@ -1,5 +1,12 @@
 # Local themes
 
+This project builds with the embedded `classic` theme until you install
+another one:
+
+```sh
+cac build
+```
+
 List the embedded and already installed themes:
 
 ```sh
@@ -25,5 +32,13 @@ Download a theme into this project:
 cac theme install classic-blue --local
 ```
 
-The `--local` option installs it under `.cac/themes/`. Select the downloaded
-theme by setting `"theme": "classic-blue"` in the project's `.cac/settings.json`.
+The `--local` option installs it under `.cac/themes/`. Make it the project's
+theme and build again:
+
+```sh
+cac theme use classic-blue
+cac build
+```
+
+`cac theme use` checks that the theme can be found before it changes
+`.cac/settings.json`.
