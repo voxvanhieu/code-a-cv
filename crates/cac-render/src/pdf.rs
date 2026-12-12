@@ -19,9 +19,13 @@ use typst_pdf::{PdfOptions, PdfStandard, PdfStandards, Timestamp};
 
 use crate::{Settings, SettingsError, validate_theme_name};
 
+/// The Typst entry point that loads the theme and renders the CV.
 pub const MAIN_TYP_SOURCE: &str = include_str!("typst/main.typ");
+/// Shared Typst helpers that themes reach through `ctx.helpers`.
 pub const BASE_TYP_SOURCE: &str = include_str!("typst/base.typ");
+/// The Typst code that turns a resolved style sheet into page settings.
 pub const STYLE_TYP_SOURCE: &str = include_str!("typst/style.typ");
+/// The Typst layout families: classic, table, compact, sidebar and form.
 pub const LAYOUT_TYP_SOURCE: &str = include_str!("typst/layout.typ");
 
 const MAIN_TYP: &str = MAIN_TYP_SOURCE;
@@ -33,8 +37,10 @@ const LAYOUT_TYP: &str = LAYOUT_TYP_SOURCE;
 const PROBE_TYP: &str = "#import \"/.cac/theme.typ\": theme\n#metadata(type(theme) == dictionary and \"components\" in theme and \"layout\" not in theme) <cac-legacy-components>\n";
 const CLASSIC_TYP: &str = include_str!("typst/themes/classic.typ");
 
+/// The themes built into `cac`, available without installing anything.
 pub const EMBEDDED_THEME_NAMES: &[&str] = &["classic"];
 
+/// The Typst source of a built-in theme, or `None` for any other name.
 pub fn embedded_theme_source(name: &str) -> Option<&'static str> {
     match name {
         "classic" => Some(CLASSIC_TYP),
@@ -42,6 +48,7 @@ pub fn embedded_theme_source(name: &str) -> Option<&'static str> {
     }
 }
 
+/// Why a PDF could not be rendered.
 #[derive(Debug, Error)]
 pub enum RenderError {
     #[error("could not serialize renderer data: {0}")]
@@ -75,6 +82,7 @@ pub enum RenderError {
     Image(String),
 }
 
+/// Where the theme for a render was found.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ThemeSource {
     Project,
@@ -92,6 +100,7 @@ impl fmt::Display for ThemeSource {
     }
 }
 
+/// Where to look for themes and which settings to render with.
 #[derive(Clone, Debug, Default)]
 pub struct RenderOptions {
     /// The project's `.cac` directory
@@ -101,6 +110,8 @@ pub struct RenderOptions {
     pub settings: Settings,
 }
 
+/// A rendered PDF with its page count, pages that overflow, and the theme
+/// that produced it.
 #[derive(Debug)]
 pub struct RenderedPdf {
     pub bytes: Vec<u8>,
@@ -111,10 +122,12 @@ pub struct RenderedPdf {
     pub theme_source: ThemeSource,
 }
 
+/// Render a CV to PDF with the default theme and settings.
 pub fn render_pdf(cv: &CvDocument) -> Result<RenderedPdf, RenderError> {
     render_pdf_with_options(cv, &RenderOptions::default())
 }
 
+/// Render a CV to PDF with the given theme folders and settings.
 pub fn render_pdf_with_options(
     cv: &CvDocument,
     options: &RenderOptions,
@@ -261,6 +274,8 @@ pub fn test_pdf_text(cv: &CvDocument, options: &RenderOptions) -> Result<String,
     Ok(crate::diagnostics::page_text(document.pages()))
 }
 
+/// Render a CV to PDF and also return a JPEG preview of the first page,
+/// with its width and height in pixels.
 pub fn render_pdf_and_preview_with_options(
     cv: &CvDocument,
     options: &RenderOptions,

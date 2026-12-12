@@ -1,3 +1,6 @@
+//! Reading and writing CVs: Markdown, YAML, JSON, TOML and JSON Resume in,
+//! the same formats out, and the field packs that validate open fields.
+
 mod codec;
 mod json_resume;
 mod markdown;

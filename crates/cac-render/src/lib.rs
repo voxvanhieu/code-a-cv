@@ -1,3 +1,6 @@
+//! Rendering a CV: PDF through Typst and HTML, with themes, style sheets and
+//! project settings.
+
 mod diagnostics;
 mod html;
 mod pdf;

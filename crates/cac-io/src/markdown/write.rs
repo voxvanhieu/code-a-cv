@@ -30,6 +30,7 @@ impl MarkdownStyle {
         }
     }
 
+    /// The style as the `--style` flag spells it.
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Explicit => "explicit",
@@ -451,6 +452,8 @@ fn write_tag_field(tags: &TagSet, output: &mut String) {
     let _ = writeln!(output, "Tags: {values}");
 }
 
+/// Write a CV as Markdown, failing when reading the output back would not
+/// give the same CV.
 pub fn to_markdown_checked(cv: &CvDocument) -> Result<String, ParseError> {
     crate::validate(cv)?;
     let output = to_markdown(cv);

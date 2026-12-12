@@ -70,6 +70,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Fix `file://` theme registry URLs on Windows: drive-letter paths and percent-escaped directory names now resolve, and the full workspace test suite runs in CI on Windows.
 - Add overflow detection from frame inspection: pages whose content extends beyond the page edge print a warning naming the page.
 - Enforce the formatter fixed point in CI: a job formats the five Markdown examples with `cac fmt`, then asserts Prettier and markdownlint are no-ops over them.
+- Document every public type, function and constant in the library crates, and give each `unwrap` outside tests a message that names what makes it safe. The style and theme schemas now describe their enum values.
 - Add the ten-minute first-theme tutorial (`docs/authoring/your-first-theme.md`) and the ordered improvement roadmap (`docs/development/improvement-roadmap.md`).
 
 ### Command line

@@ -21,6 +21,8 @@ pub(crate) use write::difference;
 
 pub use write::{MarkdownStyle, to_markdown, to_markdown_checked, to_markdown_with_style};
 
+/// The full starter CV: every section kind, used as the sample a theme
+/// project renders.
 pub const STARTER_MARKDOWN: &str = include_str!("../starter.md");
 /// The short CV `cac new` writes: one example of each common section, so
 /// a new user sees the shape at a glance. The full [`STARTER_MARKDOWN`]
@@ -291,6 +293,7 @@ pub fn parse_markdown_with_info(
     Ok((cv, info))
 }
 
+/// Read a CV written in Markdown.
 pub fn parse_markdown(source: &str) -> Result<CvDocument, ParseError> {
     parse_markdown_with_info(source).map(|(cv, _)| cv)
 }

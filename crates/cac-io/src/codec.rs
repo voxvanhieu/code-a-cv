@@ -5,6 +5,7 @@ use crate::markdown::parse_markdown;
 use cac_core::{CvDocument, DatePoint, EntryKind, Inline, RichText, supported_link};
 use thiserror::Error;
 
+/// A format a CV can be read from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InputFormat {
     Markdown,
@@ -15,6 +16,8 @@ pub enum InputFormat {
 }
 
 impl InputFormat {
+    /// The format a file extension names, or `None` when the extension is not
+    /// one `cac` reads. JSON Resume has no extension of its own.
     pub fn from_extension(extension: &str) -> Option<Self> {
         match extension.to_ascii_lowercase().as_str() {
             "md" | "markdown" => Some(Self::Markdown),
@@ -26,6 +29,8 @@ impl InputFormat {
     }
 }
 
+/// Why a CV could not be read: the format's own error, with where it
+/// happened, or a rule of the model the CV breaks.
 #[derive(Debug, Error)]
 pub enum ParseError {
     #[error("line {line}: {message}")]
@@ -42,6 +47,7 @@ pub enum ParseError {
     Validation(String),
 }
 
+/// Read a CV in the given format, then normalize and validate it.
 pub fn parse(source: &str, format: InputFormat) -> Result<CvDocument, ParseError> {
     let mut cv = match format {
         InputFormat::Markdown => parse_markdown(source)?,
@@ -71,6 +77,8 @@ fn parse_yaml(source: &str) -> Result<CvDocument, ParseError> {
     })
 }
 
+/// Check the rules every CV must meet whatever format it came from, such as
+/// a one-line, nonempty name.
 pub fn validate(cv: &CvDocument) -> Result<(), ParseError> {
     if cv.profile.name.trim().is_empty() {
         return Err(ParseError::Validation(

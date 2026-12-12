@@ -4,8 +4,10 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+/// The theme used when the settings name none.
 pub const DEFAULT_THEME: &str = "classic";
 
+/// Page margins for each side, as Typst lengths such as `18mm`.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PageMargins {
@@ -19,6 +21,7 @@ pub struct PageMargins {
     pub right: Option<String>,
 }
 
+/// Paper size and margins.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PageSettings {
@@ -30,6 +33,7 @@ pub struct PageSettings {
     pub margins: Option<PageMargins>,
 }
 
+/// Fonts, font size and line spacing.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct TypographySettings {
@@ -43,6 +47,7 @@ pub struct TypographySettings {
     pub line_spacing: Option<String>,
 }
 
+/// Space between list items, entries and sections.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct SpacingSettings {
@@ -56,6 +61,7 @@ pub struct SpacingSettings {
     pub entry: Option<String>,
 }
 
+/// Whether an entry may be split across two pages.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PaginationSettings {
@@ -63,6 +69,8 @@ pub struct PaginationSettings {
     pub allow_entry_page_break: Option<bool>,
 }
 
+/// Project settings from `.cac/settings.json`: the CV root, the theme, and
+/// layout overrides.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
@@ -92,6 +100,7 @@ pub struct Settings {
     pub document_date: Option<String>,
 }
 
+/// Why settings could not be read or are not valid.
 #[derive(Debug, Error)]
 pub enum SettingsError {
     #[error("could not read settings `{path}`: {source}")]
@@ -143,6 +152,7 @@ pub enum SettingsError {
 }
 
 impl Settings {
+    /// Read and validate settings from a JSON file.
     pub fn from_path(path: &Path) -> Result<Self, SettingsError> {
         let bytes = fs::read(path).map_err(|source| SettingsError::Read {
             path: path.display().to_string(),
@@ -155,6 +165,7 @@ impl Settings {
         Self::validate(settings)
     }
 
+    /// Check settings and return them unchanged when they are valid.
     pub fn validate(settings: Self) -> Result<Self, SettingsError> {
         if let Some(root) = &settings.root
             && !valid_root(root)
@@ -273,6 +284,7 @@ impl Settings {
         Ok(settings)
     }
 
+    /// The theme the settings name, or [`DEFAULT_THEME`].
     pub fn theme_name(&self) -> &str {
         self.theme.as_deref().unwrap_or(DEFAULT_THEME)
     }
@@ -282,6 +294,8 @@ fn valid_root(root: &str) -> bool {
     !root.is_empty() && !matches!(root, "." | "..") && !root.contains(['/', '\\'])
 }
 
+/// Check that a theme name uses only lowercase letters, digits, `-` and
+/// `_`.
 pub fn validate_theme_name(name: &str) -> Result<(), SettingsError> {
     let valid = !name.is_empty()
         && name.bytes().all(|byte| {
@@ -294,6 +308,7 @@ pub fn validate_theme_name(name: &str) -> Result<(), SettingsError> {
     }
 }
 
+/// The JSON Schema for `.cac/settings.json`.
 pub fn settings_schema() -> serde_json::Value {
     serde_json::json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
