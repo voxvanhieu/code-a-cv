@@ -1,7 +1,7 @@
 # YAML to Markdown conversion
 
 This project demonstrates converting a structured YAML CV into editable
-Markdown. The YAML document remains the project root in `settings.json`, while
+Markdown. The YAML document remains the project root in `.cac/settings.json`, while
 `Ada_Lovelace.md` is the generated conversion output.
 
 Convert the source:

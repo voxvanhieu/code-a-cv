@@ -3,16 +3,17 @@
 [Usage guide](README.md)
 
 **FieldMark** is Code a CV's Markdown writing style: readable Markdown with
-structured fields such as `Kind:`, `Id:`, and `Organization:`. Keep using `.md`
+structured fields such as `Organization:` and `Period:`. Keep using `.md`
 files and the existing Markdown commands; no special editor is required.
 
 ## Writing FieldMark
 
 1. Use `#` for your name, `##` for sections, and `###` for entries.
-2. Put optional `Field: value` lines immediately below their heading. Below `##`,
-   `Kind:` describes the section and `Id:` gives it a stable identity. Below `###`,
-   `Kind:` selects the entry structure and fields such as `Organization:` supply
-   its details.
+2. Name a section's component at the end of its heading, like
+   `## Experience {.experience}` (see [sections and components](#sections-and-components)).
+   Put optional `Field: value` lines immediately below a heading: below `###`,
+   fields such as `Organization:` supply the entry's details. The longer
+   spelling, `Kind:` and `Id:` lines below the heading, still works.
 3. Insert a blank line before prose or lists. Fields do not resume after it.
 4. Omit fields you do not need. Use supported field names, including the spelling
    `Organization:`; put additional information in prose or bullets.
@@ -143,23 +144,49 @@ remain supported before the summary. They no longer overwrite previous contacts.
 Use labeled fields for locations, multiple contacts, and ambiguous text. Ordinary
 summary sentences containing `@company` or a URL remain summary sentences.
 
-## Sections and entry kinds
+## Sections and components
 
-Section titles are display text, in any language. These conventional titles have
-built-in defaults (case-insensitive):
+A section's title is display text, in any language; cac never reads it to decide
+what the section is. Instead, a section says which **component** it uses, and
+the theme decides how that component looks. Name it in braces at the end of the
+heading, the attribute syntax Pandoc and kramdown use:
 
-| Section title | Section kind | Default entry kind |
-|---|---|---|
-| Experience, Work Experience, Professional Experience, Employment, Employment History | `experience` | `experience` |
-| Education | `education` | `education` |
-| Project, Projects | `projects` | `project` |
-| Publication, Publications | `publications` | `publication` |
-| Skill, Skills, Technical Skills | `skills` | `skill-group` |
-| Any other title | `custom` | `custom` |
+```markdown
+## Kinh nghiệm {.experience}
 
-For a translated or personalized title, put `Kind:` and optionally `Id:`
-immediately below the section heading. A blank line ends metadata. Both fields
-can be omitted or left blank to retain the defaults:
+### Kỹ sư cao cấp, Acme {#acme}
+2021–Present
+
+- Giảm 40% độ trễ API
+```
+
+`{.experience}` names the component, and `{#id}` names the section or entry so
+variants can refer to it. Both are optional and can be combined:
+`## Career {.experience #work}`.
+
+Defaults keep markup light. A section's id is its title as a slug (`Kinh
+nghiệm` becomes `kinh-nghiệm`), and when the id names a native component, that
+is the component. So `## Experience` needs no braces, while `## Work
+Experience` is a `custom` section unless it says `{.experience}`.
+
+| Component | Default entry kind |
+|---|---|
+| `experience` | `experience` |
+| `education` | `education` |
+| `projects` | `project` |
+| `publications` | `publication` |
+| `skills` | `skill-group` |
+| `languages` | `language` |
+| `references` | `reference` |
+| `custom` | `custom` |
+
+A theme can add components of its own. Write them first and a native one after
+as the fallback: `## Numbers {.metrics .custom}`. Field keys such as
+`Organization:` and `Period:` are markup like YAML keys and stay in English
+whatever the CV's language.
+
+The same choices can be written as field lines right under the heading, which is
+what `cac fmt --style explicit` writes. A blank line ends them:
 
 ```markdown
 ## Опыт работы
@@ -175,6 +202,7 @@ Entry kinds below `###` still use the supported structural types listed below.
 Kind identifiers are case-sensitive and contain letters, numbers, hyphens,
 underscores, or dots. Prefer lowercase identifiers.
 
+Component names and ids in braces use lowercase letters, digits and hyphens.
 IDs are generated from titles when omitted. Repeated titles get distinct IDs such
 as `experience` and `experience-2`. Explicit IDs are reserved before automatic IDs
 are allocated; duplicate explicit IDs are errors. Generated Markdown preserves IDs
@@ -331,8 +359,15 @@ Period: 2021–2022
 The theme receives the literal section kind and ID; no theme registration or
 compiler rebuild is needed to introduce another section category. Themes that
 do not recognize the category use their normal section layout. Parsing,
-formatting, and conversion work without a theme installed. A new section kind
-does not introduce new structured entry fields; use existing entry kinds and prose.
+formatting, and conversion work without a theme installed.
+
+A theme that declares the component in its `theme.toml` draws such sections
+with its own Typst file. Under a component that is not native, every
+`Key: value` line of an entry is an open field the theme reads, so
+`Value: 40%` needs no other markup; cac's own keys (`Kind`, `Period`,
+`Organization` and the like) keep their usual meaning. `cac check` warns about
+a field the theme's component does not read. See
+[components](themes.md#components).
 
 Legacy `<!-- cac:section id=career kind=experience -->` annotations remain
 accepted. Markdown conversion emits `Kind:` and `Id:` lines; `cac fmt` preserves the existing syntax. Do not declare

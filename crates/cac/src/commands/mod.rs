@@ -1,7 +1,12 @@
 pub mod build;
 pub mod check;
 pub mod convert;
+pub mod dev;
+pub mod doctor;
 pub mod fmt;
 pub mod init;
 pub mod schema;
+pub mod settings;
+pub mod split;
 pub mod theme;
+pub mod variants;

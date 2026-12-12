@@ -1,0 +1,9 @@
+List embedded and installed themes
+
+Usage: cac theme list
+
+Options:
+  -h, --help  Print help
+
+Examples:
+  cac theme list

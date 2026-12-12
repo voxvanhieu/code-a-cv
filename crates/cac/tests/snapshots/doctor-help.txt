@@ -1,0 +1,11 @@
+Check that the project, its CV, its variants and its theme are ready to build
+
+Usage: cac doctor
+
+Options:
+  -h, --help  Print help
+
+Each line starts with ok, warn or fail, and says what to do about a problem.
+
+Examples:
+  cac doctor

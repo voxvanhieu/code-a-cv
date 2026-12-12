@@ -25,6 +25,27 @@ pub(super) struct ThemeFile {
     pub sha256: String,
 }
 
+/// The package manifest for a theme, from the `[theme]` table its author
+/// writes in `theme.toml`. `theme.json` is generated from this by
+/// `cac theme test` and never edited by hand.
+pub(super) fn from_theme_toml(theme: &cac_render::ThemeMeta) -> Result<ThemeMetadata, String> {
+    let author_url = theme
+        .author_url
+        .as_deref()
+        .map(url::Url::parse)
+        .transpose()
+        .map_err(|_| format!("theme `{}` has an invalid author URL", theme.name))?;
+    Ok(ThemeMetadata {
+        name: theme.name.clone(),
+        description: theme.description.clone(),
+        author: theme.author.clone(),
+        author_url,
+        license: theme.license.clone(),
+        preview: Some("preview.jpg".into()),
+        files: Vec::new(),
+    })
+}
+
 pub(super) fn validate_editable(theme: &ThemeMetadata) -> Result<(), String> {
     cac_render::validate_theme_name(&theme.name).map_err(|error| error.to_string())?;
     if theme.description.trim().is_empty()

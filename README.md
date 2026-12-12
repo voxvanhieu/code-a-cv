@@ -61,9 +61,8 @@ cargo install --path crates/cac --locked
 Create a CV:
 
 ```sh
-mkdir my-cv
+cac new my-cv
 cd my-cv
-cac init
 ```
 
 Edit the generated `cv.md`, then build your PDF:
@@ -72,7 +71,7 @@ Edit the generated `cv.md`, then build your PDF:
 cac build
 ```
 
-Open `offering/cv.pdf`. This is your carefully prepared offering to the hiring gods.
+Open `dist/cv.pdf`. `cac build` works from any folder inside the project.
 Continue with the **[usage guide](docs/authoring/README.md)**
 for authoring, settings, and output options.
 
@@ -80,10 +79,14 @@ for authoring, settings, and output options.
 
 | Task                       | Command                       | Guide                                                                                    |
 | -------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------- |
-| Start or import a CV       | `cac init`                    | [Getting started](docs/authoring/getting-started.md)                                     |
-| Check content              | `cac check cv.md`             | [Content checks](docs/authoring/checking-and-formatting.md#check-content)                |
+| Start or import a CV       | `cac new my-cv`               | [Getting started](docs/authoring/getting-started.md)                                     |
+| Check content              | `cac check`                   | [Content checks](docs/authoring/checking-and-formatting.md#check-content)                |
 | Format the source in place | `cac fmt`                     | [Formatting](docs/authoring/checking-and-formatting.md#format-source-files) |
 | Render PDF or HTML         | `cac build`                   | [Building and settings](docs/authoring/building.md)                                      |
+| Rebuild on every change    | `cac dev`                     | [Building and settings](docs/authoring/building.md#rebuild-while-you-edit)               |
+| Change a setting           | `cac set page.paper a4`       | [Building and settings](docs/authoring/building.md#project-settings)                     |
+| Find what stops a build    | `cac doctor`                  | [Checking the project](docs/authoring/checking-and-formatting.md#check-the-project)      |
+| Build a version of the CV  | `cac build backend`           | [CV folders and variants](docs/authoring/cv-folders.md)                                  |
 | Convert source formats     | `cac convert cv.md --to json` | [Conversion](docs/authoring/conversion.md)                                               |
 
 See [FieldMark syntax](docs/authoring/fieldmark.md) for headings and optional fields,
@@ -92,9 +95,10 @@ and [example projects](docs/examples/README.md) for complete CVs and rendered re
 ## Choose or create a theme
 
 The `classic` theme is included. Follow [using themes](docs/authoring/themes.md)
-to find, install, and select another design.
+to find and install another design, then switch to it with `cac theme use NAME`.
 
 To create your own, use `cac theme init`, `cac theme test`, and `cac theme pack`.
+A theme's `theme.toml` holds its details, style values, and any components it adds.
 The [theme contribution guide](themes/README.md) explains the workflow;
 the [shared theme contract](docs/development/shared-theme-contract.md) defines the
 rendering requirements.
@@ -108,8 +112,8 @@ See the [development guide](docs/development/README.md) for setup, architecture,
 ## Roadmap
 
 - [ ] More themes
-- [ ] Rebuild automatically when files change
-- [ ] Create job-specific CV versions with tags
+- [x] Rebuild automatically when files change
+- [x] Create job-specific CV versions as variant folders
 - [ ] Fit a CV to a page limit
 - [ ] Check the rendered PDF for missing content
 - [ ] WebAssembly support

@@ -6,7 +6,7 @@ Welcome! Help make `cac` a better way to turn CV data into PDF and HTML. Documen
 
 Browse [open issues](https://github.com/voxvanhieu/code-a-cv/issues) and [pull requests](https://github.com/voxvanhieu/code-a-cv/pulls) to see what is already underway. Good first contributions include clarifying an example, reproducing a bug, or adding a test for an edge case. Comment on an issue if you want to work on it or need help finding the right file.
 
-For a small fix, feel free to open a PR directly. For a new feature or a large change, open an issue first so we can agree on the approach before you invest time. Keep the default `cac init` → `cac build` workflow simple, local, and self-contained, with configuration optional. Discuss additions such as LaTeX output, a theme registry, an LSP, a web playground, or AI writing features first.
+For a small fix, feel free to open a PR directly. For a new feature or a large change, open an issue first so we can agree on the approach before you invest time. Keep the default `cac new` → `cac build` workflow simple, local, and self-contained, with configuration optional. Discuss additions such as LaTeX output, a theme registry, an LSP, a web playground, or AI writing features first.
 
 Reporting a bug? Include your OS, `cac --version`, the command you ran, expected and actual results, and a small CV that reproduces the problem. Use fictional personal details in shared CVs. For suspected security vulnerabilities, contact the maintainers privately instead of opening a public issue.
 
@@ -97,12 +97,12 @@ For an end-to-end preview, run these commands from the repository root in a POSI
 $ cargo build -p cac --locked
 $ mkdir -p target/contribution-preview
 $ cd target/contribution-preview
-$ ../debug/cac init
+$ ../debug/cac new
 $ ../debug/cac build
 $ cd ../..
 ```
 
-Open `target/contribution-preview/offering/cv.pdf` to inspect the result. On Windows, the executable is `cac.exe`. The scratch directory keeps sample CVs, settings, and generated output out of your contribution.
+Open `target/contribution-preview/dist/cv.pdf` to inspect the result. On Windows, the executable is `cac.exe`. The scratch directory keeps sample CVs, settings, and generated output out of your contribution.
 
 Add an integration test in the affected crate's `tests/` directory for each behavior change. Include relevant Unicode, special-character, minimal-document, or round-trip cases. Update CLI help snapshots only when the help change is intentional. For changes affecting rendering or checking performance, include a measurement.
 
@@ -114,15 +114,14 @@ See the [development guide](docs/development/README.md) for architecture, detail
 
 ## 4. Check your work
 
-For code or theme changes, run the same quality checks as CI:
+For code or theme changes, format the code, then run the CI checks locally before you push:
 
 ```console
 $ cargo fmt --all
-$ cargo fmt --all --check
-$ bash scripts/tests/test_release_resolution.sh
-$ cargo test --workspace --all-features --locked
-$ cargo clippy --workspace --all-features --all-targets --locked -- -D warnings
+$ bash scripts/ci-local.sh
 ```
+
+The script runs what CI runs on Linux: the theme contribution check against `origin/main` (use `--base BRANCH` for a pull request into another branch), `cargo fmt --check`, the release-resolution script, the tests, clippy with `-D warnings`, and the formatter fixed point (its Prettier and markdownlint steps once `npm ci` has installed them). It ends with `PASS` or with the steps that failed. The Windows, macOS, and release-packaging jobs still run only in CI.
 
 For prose-only edits, preview the Markdown and check links and examples. Rust checks are not needed unless you also change code or executable examples. If you cannot run a relevant check, say so in the PR and include any error output; you can still ask for help.
 

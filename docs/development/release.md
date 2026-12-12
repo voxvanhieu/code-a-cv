@@ -126,7 +126,7 @@ $ npx @voxvanhieu/code-a-cv@0.3.1 --version
 ```
 
 The workflow rejects drafts, prereleases, malformed tags, and npm name/version
-mismatches. Before publishing, it installs the release package and runs `cac init`
+mismatches. Before publishing, it installs the release package and runs `cac new`
 and `cac build` through npx on all five native platforms. Approve the `npm`
 environment job if you configured a required reviewer. Already-published npm
 versions cannot be overwritten: skip the workflow for the version you published
@@ -191,7 +191,7 @@ to the exact release tag. Validate and test the generated manifest directory on
 Windows before submitting it; see Microsoft's
 [manifest guide](https://learn.microsoft.com/en-us/windows/package-manager/package/manifest)
 and [local testing instructions](https://learn.microsoft.com/en-us/windows/package-manager/package/manifest#validate-your-manifest).
-Run `cac --version`, `cac init`, and `cac build` in a fresh directory after the
+Run `cac --version`, `cac new`, and `cac build` in a fresh directory after the
 local installation. Submit the manifests using `wingetcreate submit <manifest-directory>`
 and follow the upstream PR checks and reviewer feedback until merged.
 
@@ -226,7 +226,7 @@ $ gh variable set WINGET_ENABLED --body true --repo voxvanhieu/code-a-cv
 
 Future stable releases automatically submit update PRs after the Release
 workflow succeeds. The workflow resolves the exact tag from that run, ignores
-prereleases and PR runs, and tests `cac --version`, `cac init`, and `cac build`
+prereleases and PR runs, and tests `cac --version`, `cac new`, and `cac build`
 from the released ZIP on Windows before submission. Only the Windows x64 ZIP
 matches the installer filter; checksum files and PowerShell installers are excluded.
 

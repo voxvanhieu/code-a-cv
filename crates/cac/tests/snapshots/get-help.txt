@@ -1,0 +1,16 @@
+Print a project setting
+
+Usage: cac get [KEY]
+
+Arguments:
+  [KEY]  The setting, like theme or page.margin
+
+Options:
+  -h, --help  Print help
+
+Keys use dots for nested settings. Without a key, prints every setting.
+
+Examples:
+  cac get theme
+  cac get page.paper
+  cac get

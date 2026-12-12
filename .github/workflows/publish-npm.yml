@@ -73,9 +73,9 @@ jobs:
           npm init --yes
           npm install ../cac-npm-package.tar.gz
           test "$(npx --no-install cac --version)" = "cac ${RELEASE_TAG#v}"
-          npx --no-install cac init
+          npx --no-install cac new
           npx --no-install cac build
-          test -s offering/cv.pdf
+          test -s dist/cv.pdf
       - name: Save tested package for publication
         if: matrix.runner == 'ubuntu-22.04'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

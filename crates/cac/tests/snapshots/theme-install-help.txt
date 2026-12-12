@@ -1,0 +1,16 @@
+Install a downloadable theme
+
+Usage: cac theme install [OPTIONS] <THEME>
+
+Arguments:
+  <THEME>  The theme's name
+
+Options:
+      --local  Use the current project's .cac/themes directory
+      --force  Replace an installed theme
+  -h, --help   Print help
+
+Examples:
+  cac theme install classic-blue
+  cac theme install classic-blue --local
+  cac theme install classic-blue --force

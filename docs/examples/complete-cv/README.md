@@ -12,4 +12,4 @@ cac check
 cac build --format pdf,html
 ```
 
-Generated artifacts are written to `offering/` and ignored by Git.
+Generated artifacts are written to `dist/` and ignored by Git.
