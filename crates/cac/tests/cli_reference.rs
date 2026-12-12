@@ -19,7 +19,10 @@ fn help(args: &[&str]) -> String {
         .output()
         .unwrap();
     assert!(output.status.success(), "cac {args:?} --help failed");
-    String::from_utf8(output.stdout).unwrap()
+    // Windows names the binary cac.exe; the reference spells cac.
+    String::from_utf8(output.stdout)
+        .unwrap()
+        .replace("cac.exe", "cac")
 }
 
 /// The subcommands a help screen lists under `Commands:`, without `help`.
