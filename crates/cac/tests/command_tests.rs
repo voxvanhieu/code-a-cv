@@ -583,7 +583,7 @@ fn convert_still_exports_native_json() {
         .unwrap()
         .arg("convert")
         .arg(&input)
-        .args(["--to", "json", "--output"])
+        .args(["--format", "json", "--output"])
         .arg(&output)
         .assert()
         .success();
@@ -667,7 +667,7 @@ fn new_with_a_format_names_the_cv_in_settings() {
     Command::cargo_bin("cac")
         .unwrap()
         .current_dir(directory.path())
-        .args(["new", "--format", "json"])
+        .args(["new", "--input-format", "json"])
         .assert()
         .success()
         .stdout(predicates::str::starts_with("CREATED cv.json\n"))
@@ -1006,7 +1006,14 @@ fn check_validates_open_fields_against_a_pack_file() {
 fn convert_reads_structured_data_from_stdin() {
     Command::cargo_bin("cac")
         .unwrap()
-        .args(["convert", "-", "--input-format", "json", "--to", "markdown"])
+        .args([
+            "convert",
+            "-",
+            "--input-format",
+            "json",
+            "--format",
+            "markdown",
+        ])
         .write_stdin(include_str!(
             "../../../docs/examples/structured-formats/cv.json"
         ))
@@ -1027,7 +1034,7 @@ fn convert_writes_only_document_content_to_stdout() {
             .unwrap()
             .arg("convert")
             .arg(&input)
-            .args(["--to", "json"])
+            .args(["--format", "json"])
             .args(output_arguments)
             .assert()
             .success()
@@ -1343,7 +1350,7 @@ fn convert_replaces_an_existing_output_file() {
         .unwrap()
         .arg("convert")
         .arg(&input)
-        .args(["--to", "json", "--output"])
+        .args(["--format", "json", "--output"])
         .arg(&output)
         .assert()
         .success();
@@ -1431,7 +1438,7 @@ fn conversion_failure_preserves_the_existing_destination() {
     fs::write(&path, "existing content").unwrap();
     Command::cargo_bin("cac")
         .unwrap()
-        .args(["convert", "-", "--to", "jsonresume", "-o"])
+        .args(["convert", "-", "--format", "jsonresume", "-o"])
         .arg(&path)
         .write_stdin("# A\n\n## Projects\n\n### Tool\n")
         .assert()
@@ -1947,7 +1954,7 @@ fn check_names_the_file_and_line_each_warning_is_about() {
         ));
 
     // A file with no lines to point at names the part inside it instead.
-    cac(&["convert", "cv.md", "--to", "json", "-o", "cv.json"])
+    cac(&["convert", "cv.md", "--format", "json", "-o", "cv.json"])
         .assert()
         .success();
     cac(&["check", "cv.json"]).assert().success().stderr(
@@ -2001,4 +2008,37 @@ fn theme_test_outside_a_theme_project_says_how_to_start_one() {
         .stderr(predicates::str::contains(
             "the settings name theme `classic`, which is not in .cac/themes; run `cac theme init NAME` to start one",
         ));
+}
+
+#[test]
+fn the_0_3_spellings_of_renamed_flags_still_work_with_a_note() {
+    let directory = tempdir().unwrap();
+    let cac = |args: &[&str]| {
+        let mut command = Command::cargo_bin("cac").unwrap();
+        command.current_dir(directory.path()).args(args);
+        command
+    };
+    cac(&["new", "--format", "yaml"])
+        .assert()
+        .success()
+        .stdout(predicates::str::starts_with("CREATED cv.yaml\n"))
+        .stderr(predicates::str::contains(
+            "NOTE `cac new --format` is now `--input-format`",
+        ));
+    cac(&["convert", "cv.yaml", "--to", "json"])
+        .assert()
+        .success()
+        .stdout(predicates::str::contains("\"name\": \"Ada Lovelace\""))
+        .stderr(predicates::str::contains(
+            "NOTE `cac convert --to` is now `--format`",
+        ));
+    cac(&["convert", "cv.yaml", "-f", "toml"])
+        .assert()
+        .success()
+        .stdout(predicates::str::contains("name = \"Ada Lovelace\""))
+        .stderr("");
+    cac(&["convert", "cv.yaml", "--to", "json", "--format", "toml"])
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains("cannot be used with"));
 }

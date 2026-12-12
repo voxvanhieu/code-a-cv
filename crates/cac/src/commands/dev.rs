@@ -20,6 +20,9 @@ const POLL: Duration = Duration::from_millis(300);
 const SETTLE: Duration = Duration::from_millis(150);
 
 #[derive(ClapArgs)]
+#[command(mut_arg("output", |arg| arg.help(
+    "Write artifacts to DIR (default: dist/ in the project), replacing existing artifacts"
+)))]
 pub struct DevArgs {
     #[command(flatten)]
     build: build::Args,
