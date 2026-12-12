@@ -13,17 +13,15 @@ The `themes/` directory is the official downloadable theme registry. The default
 7. Run `cac theme test --shared` in the theme-development project, review the fixture PDFs, and run the repository test and lint commands
 8. Open a pull request with the theme, manifest, registry entry, README, preview, and a short description of the design
 
-Theme names use lowercase ASCII letters, numbers, hyphens, and underscores. New shared themes follow the [data and styling contract](../docs/development/shared-theme-contract.md), include an explicit license, provide a `README.md` and preview image, export `theme` from `theme.typ`, and inherit from the bundled base:
+Theme names use lowercase ASCII letters, numbers, hyphens, and underscores. New shared themes follow the [data and styling contract](../docs/development/shared-theme-contract.md), include an explicit license, provide a `README.md` and preview image, and export `theme` from `theme.typ`. The theme picks a layout family and overrides any of its hooks; style values such as fonts, sizes and colors go in `theme.toml`:
 
 ```typst
 #import "/.cac/base.typ" as base
 
-#let theme = base.extend(
-  tokens: (...),
-  styles: (...),
-  page: (...),
-  components: (...),
-)
+#let theme = (layout: (
+  family: "classic",
+  header: ctx => base.header(ctx),
+))
 ```
 
 The manifest format is:
