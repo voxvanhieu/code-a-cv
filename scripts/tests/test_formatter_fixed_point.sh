@@ -25,7 +25,7 @@ if [[ "${#CACC[@]}" -eq 0 ]]; then
   echo "cargo build did not produce target/debug/cac" >&2
   exit 1
 fi
-EXAMPLES=(basic-markdown complete-cv format-conversion job-specific-cv json-resume-import)
+EXAMPLES=(basic-markdown complete-cv content-checking format-conversion job-specific-cv json-resume-import local-theme)
 
 for example in "${EXAMPLES[@]}"; do
   # The CV source, not README prose (READMEs are plain Markdown documents).
@@ -50,9 +50,11 @@ fi
 npx --no-install prettier@3.6.2 --check \
   docs/examples/basic-markdown/Ada_Lovelace.md \
   docs/examples/complete-cv/Ada_Lovelace.md \
+  docs/examples/content-checking/Ada_Lovelace.md \
   docs/examples/format-conversion/Ada_Lovelace.md \
   docs/examples/job-specific-cv/Ada_Lovelace_JobSpecific.md \
-  docs/examples/json-resume-import/Ada_Lovelace.md
+  docs/examples/json-resume-import/Ada_Lovelace.md \
+  docs/examples/local-theme/Ada_Lovelace.md
 
 npx --no-install markdownlint-cli2@0.18.1 \
   --config .markdownlint.jsonc \
