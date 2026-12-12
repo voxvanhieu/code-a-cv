@@ -56,9 +56,14 @@ pub fn test_shared_theme(
 ) -> Result<Vec<SharedThemeArtifact>, SharedThemeError> {
     // A theme that places sections in regions (a sidebar, say) is held to
     // source order within each region, not across the page.
+    // A theme that cannot be found or whose theme.toml is wrong fails here,
+    // as rendering the first fixture would.
     let regions = crate::theme::find_theme(options)
-        .ok()
-        .and_then(|theme| theme.manifest)
+        .map_err(|error| SharedThemeError {
+            fixture: FIXTURES[0].0.into(),
+            message: error.to_string(),
+        })?
+        .manifest
         .map(|manifest| manifest.layout.regions)
         .unwrap_or_default();
     let mut artifacts = Vec::new();

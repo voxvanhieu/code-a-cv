@@ -152,3 +152,32 @@ fn table_selection_checks_every_row_and_preserves_child_style_overrides() {
     )
     .unwrap();
 }
+
+#[test]
+fn shared_gate_reports_a_broken_theme_manifest() {
+    let directory = tempdir().unwrap();
+    let target = directory.path().join("themes/broken");
+    fs::create_dir_all(&target).unwrap();
+    fs::write(
+        target.join("theme.typ"),
+        "#import \"/.cac/base.typ\" as base\n#let theme = base.extend()",
+    )
+    .unwrap();
+    fs::write(
+        target.join("theme.toml"),
+        "[theme]\nname = \"broken\"\n[layout.regions]\nmain = [\"*\"]\nside = [\"*\"]\n",
+    )
+    .unwrap();
+    let error = test_shared_theme(&RenderOptions {
+        project_dir: Some(directory.path().into()),
+        settings: Settings {
+            theme: Some("broken".into()),
+            ..Settings::default()
+        },
+        ..RenderOptions::default()
+    })
+    .err()
+    .expect("a broken theme.toml fails");
+    assert!(error.message.contains("theme.toml"), "{error}");
+    assert!(error.message.contains("places `*` in both"), "{error}");
+}
