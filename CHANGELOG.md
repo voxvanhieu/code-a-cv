@@ -85,6 +85,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `cac check` prints diagnostics on stderr as `warning[CAC301] file:line: message`, leaving only `PASS` or `FAIL` on stdout, and no longer adds a second `error: CV checks failed` line.
 - `cac theme init --no-input` never prompts and names the missing arguments instead, for scripts and CI.
 - A missing theme names the folders that were searched and suggests `cac theme list` or `cac theme install <name>`; `theme remove` names the folder it checked.
+- `cac theme search` marks a theme that needs a newer cac (`leaves (needs cac 0.4.0): …`) and notes on stderr that it won't install; `cac theme info` prints `REQUIRES cac 0.4.0 or newer`, and `theme install` of such a theme says to update cac or pick an unmarked theme.
 
 ## [0.3.0]
 
