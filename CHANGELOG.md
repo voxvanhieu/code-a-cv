@@ -83,6 +83,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Print the version with `-V` (and `--version`), the usual short flag.
 - `cac build -o -` writes a single format to standard output (`--format html` or `--format pdf`) with status lines on stderr, instead of creating a folder named `-`.
 - `cac check` prints diagnostics on stderr as `warning[CAC301] file:line: message`, leaving only `PASS` or `FAIL` on stdout, and no longer adds a second `error: CV checks failed` line.
+- `cac check` warns when an open field looks like a field the entry or profile supports, with the line and a suggestion: `Company:`, `Organisation:` or `Organzation:` on a job gets a `CAC205` warning ending "did you mean `Organization:`?", and `Websit:` or `Tel:` in the header get `CAC102`. `--strict` fails on them. Open fields that look like nothing cac knows, and sections with a theme's own component, stay quiet.
 - `cac theme init --no-input` never prompts and names the missing arguments instead, for scripts and CI.
 - A missing theme names the folders that were searched and suggests `cac theme list` or `cac theme install <name>`; `theme remove` names the folder it checked.
 

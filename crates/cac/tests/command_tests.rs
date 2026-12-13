@@ -2028,3 +2028,31 @@ fn the_0_3_spellings_are_gone() {
         .stdout(predicates::str::contains("name = \"Ada Lovelace\""))
         .stderr("");
 }
+
+#[test]
+fn check_suggests_the_field_a_misspelled_entry_field_meant() {
+    let directory = tempdir().unwrap();
+    let cac = |args: &[&str]| {
+        let mut command = Command::cargo_bin("cac").unwrap();
+        command.current_dir(directory.path()).args(args);
+        command
+    };
+    fs::write(settings_file(directory.path()), CLASSIC_SETTINGS).unwrap();
+    fs::write(
+        directory.path().join("cv.md"),
+        "# Ada\nEmail: ada@example.com\n\n## Experience\n\n### Engineer\nCompany: FinPay Asia\nPeriod: 2020 - 2022\n\n- Cut build time by 40%\n",
+    )
+    .unwrap();
+    let expected = "warning[CAC205] cv.md:6: `Company:` is not a field of experience entries, so it prints as a plain label; did you mean `Organization:`?\n";
+    cac(&["check"])
+        .assert()
+        .success()
+        .stdout("PASS\n")
+        .stderr(expected);
+    // Under --strict the suggestion fails the check, like any diagnostic.
+    cac(&["check", "--strict"])
+        .assert()
+        .failure()
+        .stdout("FAIL\n")
+        .stderr(expected);
+}

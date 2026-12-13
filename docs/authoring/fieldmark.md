@@ -109,10 +109,12 @@ to keep a comma in a role without supplying an employer.
 
 Field names are case-insensitive. Built-in kinds use the lowercase names below;
 theme-defined section kinds preserve their spelling.
-An unknown metadata field, duplicate singleton field, or incompatible field
-produces an error with its source line. For example, `Organzation:` must be
-corrected to `Organization:`. To write ordinary prose containing a colon, insert
-a blank line first:
+A duplicate singleton field or incompatible field produces an error with its
+source line. Any other `Key: value` line is an open field and prints as a plain
+label, so `cac check` warns when one looks like a field the entry supports:
+`Organzation:` or `Company:` gets a `CAC205` warning on its entry's line that
+ends "did you mean `Organization:`?", and `cac check --strict` fails on it. To write ordinary prose
+containing a colon, insert a blank line first:
 
 ```markdown
 ### Engineer
