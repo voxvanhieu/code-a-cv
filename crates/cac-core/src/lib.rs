@@ -5,6 +5,7 @@ mod components;
 mod date;
 mod document;
 mod fields;
+mod naming;
 mod packs;
 mod rich_text;
 
@@ -21,6 +22,10 @@ pub use document::{
 pub use fields::{
     CORE_FIELDS, EntryKindName, FieldDef, FieldMap, FieldParser, FieldScope, FieldValue, OpenField,
     Skill, SkillLevel, core_field, normalize_key,
+};
+pub use naming::{
+    DEFAULT_DATE_FORMAT, MAX_NAME_BYTES, NAME_FILTERS, NAME_TOKENS, NameError, NamePattern,
+    NamePatternError, NameValues,
 };
 pub use packs::{FieldPack, PackFieldDef, PackScope, PackType, validate_field_value};
 pub use rich_text::{Inline, RichText, RichTextError, escape_markdown, supported_link};
