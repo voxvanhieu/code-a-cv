@@ -1,6 +1,7 @@
 //! Content checks for a CV: the warnings and errors `cac check` reports, such
 //! as a profile with no way to get in touch.
 
+mod fields;
 pub mod packs;
 
 use cac_core::{CvDocument, EntryKind};
@@ -137,6 +138,7 @@ pub fn check_content(cv: &CvDocument) -> Vec<Diagnostic> {
             "sections",
         ));
     }
+    output.extend(fields::misspelled_fields(cv));
     output
 }
 
