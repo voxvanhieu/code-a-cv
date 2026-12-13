@@ -117,3 +117,38 @@ fn profile_field_synonyms_suggest_the_profile_field() {
     assert!(diagnostics[0].message.ends_with("did you mean `Website:`?"));
     assert!(diagnostics[1].message.ends_with("did you mean `Phone:`?"));
 }
+
+#[test]
+fn a_lone_misspelled_field_line_kept_as_text_is_reported() {
+    // With no known key beside it, the line is the entry's text, not a field.
+    let source = "# Ada\n\nada@example.com\n\n## Experience\n\n### Engineer\nOrganzation: Acme\n\n- Cut build time by 40%\n\n## Languages {.languages}\n\n### English\nProficiency: Native\nLevl: C2\n";
+    let cv = parse(source, InputFormat::Markdown).unwrap();
+    let messages: Vec<_> = check_content(&cv)
+        .into_iter()
+        .filter(|value| value.code == "CAC205")
+        .map(|value| (value.path, value.message))
+        .collect();
+    assert_eq!(
+        messages,
+        [
+            (
+                "sections[0].entries[0]".to_owned(),
+                "`Organzation:` is not a field of experience entries, so it prints as text; did you mean `Organization:`?".to_owned()
+            ),
+        ],
+        "a language entry's short `Levl:` is too short to guess"
+    );
+}
+
+#[test]
+fn language_sections_are_native_and_checked() {
+    let source = "# Ada\n\nada@example.com\n\n## Languages {.languages}\n\n### English\nProficiency: Native\nProficency: C2\n";
+    let cv = parse(source, InputFormat::Markdown).unwrap();
+    let messages: Vec<_> = check_content(&cv)
+        .into_iter()
+        .filter(|value| value.code == "CAC205")
+        .map(|value| value.message)
+        .collect();
+    assert_eq!(messages.len(), 1, "{messages:?}");
+    assert!(messages[0].ends_with("did you mean `Proficiency:`?"));
+}

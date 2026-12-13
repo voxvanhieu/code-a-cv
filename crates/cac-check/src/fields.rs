@@ -3,7 +3,10 @@
 //! as open fields and print as a plain `Key: value` label, so a CV that
 //! reads fine to its author silently loses its employer.
 
-use cac_core::{CORE_FIELDS, CvDocument, FieldDef, FieldMap, FieldScope, SectionKind};
+use cac_core::{
+    CORE_FIELDS, CvDocument, FieldDef, FieldMap, FieldScope, core_field, is_native_kind,
+    normalize_key,
+};
 
 use crate::{Diagnostic, Severity, diagnostic};
 
@@ -71,37 +74,79 @@ pub(crate) fn misspelled_fields(cv: &CvDocument) -> Vec<Diagnostic> {
         output.push(diagnostic(
             "CAC102",
             Severity::Warning,
-            &message(key, "the profile", suggestion),
+            &message(key, "the profile", suggestion, "a plain label"),
             "profile",
         ));
     }
     for (section_index, section) in cv.sections.iter().enumerate() {
-        if matches!(section.kind, SectionKind::Named(_)) {
+        if !is_native_kind(&section.kind) {
             continue;
         }
         for (entry_index, entry) in section.entries.iter().enumerate() {
             let kind = entry.kind.kind_name();
-            for (key, suggestion) in
-                near_misses(&entry.fields, |field| field.applies_to_entry_kind(kind))
-            {
+            let applies = |field: &FieldDef| field.applies_to_entry_kind(kind);
+            let part = format!("{kind} entries");
+            let path = format!("sections[{section_index}].entries[{entry_index}]");
+            for (key, suggestion) in near_misses(&entry.fields, applies) {
                 output.push(diagnostic(
                     "CAC205",
                     Severity::Warning,
-                    &message(key, &format!("{kind} entries"), suggestion),
-                    &format!("sections[{section_index}].entries[{entry_index}]"),
+                    &message(key, &part, suggestion, "a plain label"),
+                    &path,
                 ));
+            }
+            // A lone line with an unknown key is no field block, so it stays
+            // in the entry's text: `Organzation: Acme` prints as written.
+            let Some(content) = &entry.content else {
+                continue;
+            };
+            let candidates = candidates(applies);
+            for line in content.plain().lines() {
+                let Some(key) = field_line_key(line).map(normalize_key) else {
+                    continue;
+                };
+                if core_field(&key).is_some() {
+                    continue;
+                }
+                if let Some(suggestion) = suggestion(&key, &candidates) {
+                    output.push(diagnostic(
+                        "CAC205",
+                        Severity::Warning,
+                        &message(&key, &part, suggestion, "text"),
+                        &path,
+                    ));
+                }
             }
         }
     }
     output
 }
 
-fn message(key: &str, part: &str, suggestion: &FieldDef) -> String {
+fn message(key: &str, part: &str, suggestion: &FieldDef, prints_as: &str) -> String {
     format!(
-        "`{}:` is not a field of {part}, so it prints as a plain label; did you mean `{}:`?",
+        "`{}:` is not a field of {part}, so it prints as {prints_as}; did you mean `{}:`?",
         display_key(key),
         suggestion.label
     )
+}
+
+/// The key of a line written like a field, `Organzation: Acme`.
+fn field_line_key(line: &str) -> Option<&str> {
+    let (key, value) = line.split_once(':')?;
+    let key = key.trim();
+    let valid = key.chars().next().is_some_and(char::is_alphabetic)
+        && key
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, ' ' | '_' | '-'));
+    (valid && !value.starts_with("//")).then_some(key)
+}
+
+/// The core fields a part may carry as their own line.
+fn candidates(applies: impl Fn(&FieldDef) -> bool) -> Vec<&'static FieldDef> {
+    CORE_FIELDS
+        .iter()
+        .filter(|field| LINE_FIELDS.contains(&field.key) && applies(field))
+        .collect()
 }
 
 /// Each open field with the core field it most likely meant.
@@ -109,10 +154,7 @@ fn near_misses(
     fields: &FieldMap,
     applies: impl Fn(&FieldDef) -> bool,
 ) -> Vec<(&str, &'static FieldDef)> {
-    let candidates: Vec<&'static FieldDef> = CORE_FIELDS
-        .iter()
-        .filter(|field| LINE_FIELDS.contains(&field.key) && applies(field))
-        .collect();
+    let candidates = candidates(applies);
     fields
         .iter()
         .filter_map(|field| {
