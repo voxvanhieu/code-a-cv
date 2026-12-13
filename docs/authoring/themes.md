@@ -10,6 +10,9 @@ cac theme search blue
 cac theme install classic-blue --local
 ```
 
+A theme marked `needs cac 0.4.0` in the search results needs a newer cac than
+the one you run; update cac before installing it.
+
 `--local` installs into this project's `.cac/themes/`. Omit it to install for
 all your projects. Then switch the project to it:
 
