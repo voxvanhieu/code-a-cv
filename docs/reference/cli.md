@@ -80,14 +80,18 @@ Options:
   -f, --format <FORMAT>        Build one or more output formats [default: pdf] [possible values: pdf, html]
   -o, --output <DIR>           Write artifacts to DIR (default: dist/ in the project), replacing existing artifacts; use - to write one format to stdout
       --settings <FILE>        Read rendering settings from FILE; defaults to the project's .cac/settings.json
+      --naming <PATTERN>       Name the built files from PATTERN instead of the settings' `naming`, like '{name|slug}_{variant}'
       --tags <TAGS>            Keep shared content plus everything tagged with any of TAGS, drop the rest, and add the tags to the artifact name
       --only-tagged            With --tags: keep only content explicitly tagged for the variant, dropping shared sections and entries
   -h, --help                   Print help
+
+File names come from the settings' `naming` pattern, or from --naming: text plus {token} or {token|filter}. Tokens: name, first, last, initials, file, variant, variant_leaf, tags, theme, locale, date, date:FORMAT (strftime, like %Y%m%d). Filters: lower, upper, title, ascii, kebab, snake, pascal, slug. The variant and --tags are appended when the pattern leaves them out. {date} reads `document_date` from the settings, else SOURCE_DATE_EPOCH, else the local clock.
 
 Examples:
   cac build
   cac build backend
   cac build --all --format pdf,html
+  cac build --all --naming '{name|slug}_{variant}_{date:%Y%m%d}'
   cac build cv.yaml
   cat cv.md | cac build -
 ```
@@ -108,6 +112,7 @@ Options:
   -f, --format <FORMAT>        Build one or more output formats [default: pdf] [possible values: pdf, html]
   -o, --output <DIR>           Write artifacts to DIR (default: dist/ in the project), replacing existing artifacts
       --settings <FILE>        Read rendering settings from FILE; defaults to the project's .cac/settings.json
+      --naming <PATTERN>       Name the built files from PATTERN instead of the settings' `naming`, like '{name|slug}_{variant}'
       --tags <TAGS>            Keep shared content plus everything tagged with any of TAGS, drop the rest, and add the tags to the artifact name
       --only-tagged            With --tags: keep only content explicitly tagged for the variant, dropping shared sections and entries
   -h, --help                   Print help

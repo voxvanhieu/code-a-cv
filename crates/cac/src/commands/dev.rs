@@ -34,7 +34,7 @@ pub struct DevArgs {
 /// A file's modification time and size.
 type Snapshot = BTreeMap<PathBuf, (Option<SystemTime>, u64)>;
 
-pub fn run(args: DevArgs) -> Result<()> {
+pub fn run(mut args: DevArgs) -> Result<()> {
     if args.build.output.as_deref().is_some_and(is_stdio) {
         return Err(Error::Message(
             "`cac dev` writes files on every change; leave out `-o -`".into(),
@@ -47,6 +47,9 @@ pub fn run(args: DevArgs) -> Result<()> {
     let root = project.root.clone();
     let mut skip = vec![project.output_dir()];
     skip.extend(args.build.output.clone());
+    // One clock reading for the session: a `{date:%H%M}` name stays the
+    // same across rebuilds instead of filling the output with copies.
+    args.build.started = Some(chrono::Local::now().naive_local());
     let mut builds = 0;
     let mut state = snapshot(&root, &skip);
     loop {

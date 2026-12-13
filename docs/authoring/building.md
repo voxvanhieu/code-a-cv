@@ -44,9 +44,10 @@ Settings live in `.cac/settings.json`. `cac new` creates it. For example:
 }
 ```
 
-`root` selects the input; `naming` selects the artifact basename. This example
-produces `dist/Ada_Lovelace_Engineering.pdf`. Without `naming`, the source
-filename supplies the basename.
+`root` selects the input; `naming` names the built files (see
+[Name the built files](#name-the-built-files)). This example produces
+`dist/Ada_Lovelace_Engineering.pdf`. Without `naming`, the source filename
+supplies the name, so `cv.md` builds `dist/cv.pdf`.
 
 `cac get` and `cac set` read and change one setting by key, with dots for
 nested settings. `cac set` checks the result before writing it:
@@ -68,3 +69,76 @@ instead of reading it; move it to `.cac/settings.json` and set its `"$schema"` t
 `"settings.schema.json"`.
 See [using themes](themes.md) for theme selection and the
 [customized-layout example](../examples/customized-layout/README.md) for layout settings.
+
+## Name the built files
+
+`naming` in the settings is a pattern for the file name; cac adds `.pdf` or
+`.html`. Text is copied as written, and `{token}` puts in a value:
+
+```json
+{
+  "naming": "{name|slug}_{variant}_{date:%Y%m%d}"
+}
+```
+
+With `# Nguyễn Văn Hiếu` at the top of the CV, `cac build --all` on 13
+December 2026 writes `nguyen-van-hieu_20261213.pdf` for the main CV and
+`nguyen-van-hieu_vi-backend_20261213.pdf` for the `vi/backend` variant.
+
+| Token | Value |
+| --- | --- |
+| `{name}` | The full name from the CV's header. |
+| `{first}`, `{last}` | The first and the last word of the name. For `Nguyễn Văn Hiếu`, `{first}` is `Nguyễn` and `{last}` is `Hiếu`. |
+| `{initials}` | The first letter of each word, in capitals: `NVH`. |
+| `{file}` | The CV file's name without its extension: `cv`. |
+| `{variant}` | The variant folder, with `-` for `/`: `vi-backend`. Empty for the main CV. |
+| `{variant_leaf}` | The variant's own folder: `backend`. Empty for the main CV. |
+| `{tags}` | The `--tags` of the build, joined with `_`. |
+| `{theme}` | The theme name. |
+| `{locale}` | The locale the CV renders in, like `en` or `vi`. |
+| `{date}` | The build date as `2026-12-13`; `{date:FORMAT}` takes a [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) format such as `%Y%m%d` or `%d.%m.%Y_%H%M`. |
+
+Filters after `|` change a value, left to right: `{name|ascii|upper}`.
+
+| Filter | `Nguyễn Văn Hiếu` becomes |
+| --- | --- |
+| `lower` | `nguyễn văn hiếu` |
+| `upper` | `NGUYỄN VĂN HIẾU` |
+| `title` | `Nguyễn Văn Hiếu` (each word capitalized) |
+| `ascii` | `Nguyen Van Hieu` (accents removed, `đ` becomes `d`; letters with no ASCII spelling, such as CJK, are dropped) |
+| `kebab` | `nguyễn-văn-hiếu` |
+| `snake` | `nguyễn_văn_hiếu` |
+| `pascal` | `NguyễnVănHiếu` |
+| `slug` | `nguyen-van-hieu` (`ascii`, then `kebab`) |
+
+A few rules keep the names safe and distinct:
+
+- When the pattern has no `{variant}` or `{variant_leaf}`, the variant is added
+  at the end (`Ada_Lovelace-backend`), and the same goes for `--tags` without
+  `{tags}`, so variants never overwrite each other.
+- A token with no value takes the separator before it along: the main CV's
+  `{name}_{variant}` is `Ada Lovelace`, not `Ada Lovelace_`.
+- Characters that Windows forbids in file names (`< > : " / \ | ? *`) become
+  `-` when a value holds them, and are an error in the pattern's own text.
+  Device names such as `CON` get a `_`, and a name longer than 200 bytes is an
+  error.
+- When two CVs in one build would get the same name, ignoring upper and lower
+  case, the build stops before it writes anything and names both.
+- `{date}` reads the settings' `document_date` when it is set, then the
+  `SOURCE_DATE_EPOCH` environment variable (in UTC), then the computer's clock.
+  One build uses one time for every file, and `cac dev` keeps the time it
+  started with, so rebuilding does not add a new file each time.
+
+`cac build --naming PATTERN` (and `cac dev --naming PATTERN`) uses another
+pattern for one build. A shell treats `|` as a pipe, so quote a pattern with
+filters: `cac build --naming '{last|slug}_{first|slug}'`. Patterns without `|`,
+spaces or commas need no quotes:
+
+```sh
+cac build --all --naming CV_{first}_{last}_{variant}_{date:%Y%m%d}
+cac set naming CV_{initials}_{date:%Y-%m}
+```
+
+`cac check`, `cac doctor` and `cac set` report a mistake in the pattern, such
+as an unknown token, with the tokens or filters that would work. Writing to
+standard output (`-o -`) uses no file name, so the pattern is not read there.

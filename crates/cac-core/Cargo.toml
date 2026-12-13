@@ -8,10 +8,11 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-chrono.workspace = true
+chrono = { workspace = true, features = ["alloc"] }
 pulldown-cmark.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+unicode-normalization = "0.1"
 url.workspace = true
 
 [dev-dependencies]

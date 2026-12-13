@@ -20,7 +20,9 @@ pub use pdf::{
     embedded_theme_source, render_pdf, render_pdf_and_preview_with_options,
     render_pdf_with_options, test_pdf_text,
 };
-pub use settings::{DEFAULT_THEME, Settings, SettingsError, settings_schema, validate_theme_name};
+pub use settings::{
+    DEFAULT_THEME, Settings, SettingsError, parse_naming, settings_schema, validate_theme_name,
+};
 
 pub use theme::{
     ComponentNote, EMPTY_COMPONENT_REGISTRY, THEME_MANIFEST, ThemeInfo, component_notes,
