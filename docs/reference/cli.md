@@ -170,10 +170,10 @@ Examples:
 ```text
 Convert a CV to another source format
 
-Usage: cac convert [OPTIONS] --format <FORMAT> <FILE>
+Usage: cac convert [OPTIONS] --format <FORMAT> <CV>
 
 Arguments:
-  <FILE>  Read a CV source file; use - for stdin
+  <CV>  Read a CV file with its section files, or a variant folder (like backend); use - for stdin
 
 Options:
       --input-format <FORMAT>  Set the input format; stdin defaults to markdown [possible values: markdown, yaml, json, toml, jsonresume]
@@ -183,6 +183,7 @@ Options:
 
 Examples:
   cac convert cv.md --format json
+  cac convert backend -f json -o backend.json
   cac convert cv.yaml -f markdown -o cv.md
   cat cv.json | cac convert - --input-format json -f toml
 ```

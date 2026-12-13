@@ -109,10 +109,12 @@ to keep a comma in a role without supplying an employer.
 
 Field names are case-insensitive. Built-in kinds use the lowercase names below;
 theme-defined section kinds preserve their spelling.
-An unknown metadata field, duplicate singleton field, or incompatible field
-produces an error with its source line. For example, `Organzation:` must be
-corrected to `Organization:`. To write ordinary prose containing a colon, insert
-a blank line first:
+A duplicate singleton field or incompatible field produces an error with its
+source line. Any other `Key: value` line is an open field and prints as a plain
+label, so `cac check` warns when one looks like a field the entry supports:
+`Organzation:` or `Company:` gets a `CAC205` warning on its entry's line that
+ends "did you mean `Organization:`?", and `cac check --strict` fails on it. To write ordinary prose
+containing a colon, insert a blank line first:
 
 ```markdown
 ### Engineer
@@ -168,6 +170,10 @@ Defaults keep markup light. A section's id is its title as a slug (`Kinh
 nghiệm` becomes `kinh-nghiệm`), and when the id names a native component, that
 is the component. So `## Experience` needs no braces, while `## Work
 Experience` is a `custom` section unless it says `{.experience}`.
+When a `custom` entry carries a field another component takes, such as
+`Organization:`, the error or the `CAC105` warning from `cac check` names the
+section and suggests the component, like `## Work Experience {.experience}`.
+The suggestion comes from the field, never from the title's words.
 
 | Component | Default entry kind |
 |---|---|

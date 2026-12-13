@@ -161,3 +161,68 @@ Proficiency: C1
         ]
     );
 }
+
+const PROFILES: &str = r##"{
+    "basics": {
+        "name": "Ada Lovelace",
+        "email": "ada@example.com",
+        "profiles": [
+            {"network": "GitHub", "username": "ada", "url": "https://github.com/ada"},
+            {"network": "LinkedIn", "url": "https://www.linkedin.com/in/ada-lovelace"},
+            {"network": "Mastodon", "username": "@ada@hachyderm.io"},
+            {"url": "https://ada.dev/talks"}
+        ]
+    }
+}"##;
+
+#[test]
+fn json_resume_profiles_become_contacts_and_export_back() {
+    let cv = parse(PROFILES, InputFormat::JsonResume).unwrap();
+    let contacts: Vec<_> = cv
+        .profile
+        .contacts
+        .iter()
+        .map(|contact| {
+            (
+                contact.label.as_str(),
+                contact.href.as_ref().map(url::Url::as_str),
+            )
+        })
+        .collect();
+    assert_eq!(
+        contacts,
+        [
+            ("GitHub", Some("https://github.com/ada")),
+            ("LinkedIn", Some("https://www.linkedin.com/in/ada-lovelace")),
+            ("Mastodon: @ada@hachyderm.io", None),
+            ("ada.dev", Some("https://ada.dev/talks")),
+        ]
+    );
+
+    // Export writes them back as profiles, and checked export (which
+    // re-imports and compares) accepts them.
+    let exported = cac_io::export_json_resume_checked(&cv).unwrap();
+    assert_eq!(
+        exported["basics"]["profiles"],
+        serde_json::json!([
+            {"network": "GitHub", "url": "https://github.com/ada"},
+            {"network": "LinkedIn", "url": "https://www.linkedin.com/in/ada-lovelace"},
+            {"network": "Mastodon", "username": "@ada@hachyderm.io"},
+            {"network": "ada.dev", "url": "https://ada.dev/talks"},
+        ])
+    );
+}
+
+#[test]
+fn markdown_contacts_export_to_json_resume_profiles() {
+    let cv = parse(
+        "# Ada\nEmail: ada@example.com\nContact: [GitHub](https://github.com/ada)\n",
+        InputFormat::Markdown,
+    )
+    .unwrap();
+    let exported = cac_io::export_json_resume_checked(&cv).unwrap();
+    assert_eq!(
+        exported["basics"]["profiles"],
+        serde_json::json!([{"network": "GitHub", "url": "https://github.com/ada"}])
+    );
+}

@@ -153,6 +153,24 @@ fn is_contact_line(line: &str) -> bool {
     Url::parse(plain).is_ok_and(|url| matches!(url.scheme(), "https" | "http"))
 }
 
+/// The error for a field line the entry's kind has no slot for. When the
+/// kind came from the section, the section's heading is where to fix it, so
+/// the message names the section and the component that takes the field.
+/// The component is chosen by the field, never by the section's title.
+fn unsupported_field(key: &str, kind: &str, from_section: bool, section_title: &str) -> String {
+    let component = cac_core::component_for_field(key);
+    match component {
+        Some(component) if from_section => format!(
+            "`{key}` is not supported by `{kind}` entries, which section `{section_title}` uses; \
+             name the component its entries need on the heading, like `## {section_title} {{.{component}}}`, \
+             or put the information in prose or a bullet"
+        ),
+        _ => format!(
+            "`{key}` is not supported by `{kind}`; choose an appropriate Kind or put the information in prose or a bullet"
+        ),
+    }
+}
+
 fn metadata_field(line: &str) -> Option<(&str, &str)> {
     let (key, value) = line.split_once(':')?;
     let valid_key = !key.is_empty()
@@ -292,8 +310,13 @@ impl EntryBuilder {
     fn build(
         mut self,
         section_kind: &SectionKind,
+        section_title: &str,
         info: &mut MapInfo,
     ) -> Result<Entry, ParseError> {
+        // Whether the entry's kind is the `custom` component of its section
+        // rather than its own `Kind:` line: then the fix is on the `##` heading.
+        let kind_from_section = self.kind.as_deref().is_none_or(str::is_empty)
+            && matches!(section_kind, SectionKind::Custom);
         let kind = self
             .kind
             .as_deref()
@@ -383,9 +406,7 @@ impl EntryBuilder {
             if !allowed(&kind) {
                 return markdown_error(
                     line,
-                    &format!(
-                        "`{key}` is not supported by `{kind}`; choose an appropriate Kind or put the information in prose or a bullet"
-                    ),
+                    &unsupported_field(key, &kind, kind_from_section, section_title),
                 );
             }
             if value.is_empty() {
@@ -431,9 +452,7 @@ impl EntryBuilder {
             if !allowed {
                 return markdown_error(
                     line,
-                    &format!(
-                        "`{key}` is not supported by `{kind}`; choose an appropriate Kind or put the information in prose or a bullet"
-                    ),
+                    &unsupported_field(&key, &kind, kind_from_section, section_title),
                 );
             }
             if value.is_empty() {
@@ -1181,7 +1200,7 @@ fn finish_entry(
 ) -> Result<(), ParseError> {
     if let Some(builder) = entry.take() {
         let active = section.as_mut().expect("entry belongs to a section");
-        let built = builder.build(&active.kind, info)?;
+        let built = builder.build(&active.kind, &active.title, info)?;
         active.entries.push(built);
     }
     Ok(())

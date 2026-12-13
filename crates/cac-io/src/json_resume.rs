@@ -1,6 +1,6 @@
 use cac_core::{
-    CvDocument, EducationEntry, Entry, EntryKind, ExperienceEntry, FieldMap, Origin, Period,
-    Profile, RichText, Section, SectionKind, SkillGroupEntry, TagSet,
+    Contact, CvDocument, EducationEntry, Entry, EntryKind, ExperienceEntry, FieldMap, Origin,
+    Period, Profile, RichText, Section, SectionKind, SkillGroupEntry, TagSet,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -41,6 +41,42 @@ struct JsonBasics {
     image: Option<String>,
     #[serde(default)]
     label: Option<String>,
+    #[serde(default)]
+    profiles: Vec<JsonProfile>,
+}
+
+/// A `basics.profiles` item: a social or professional profile. It maps to a
+/// profile contact, `Contact: [GitHub](https://github.com/ada)` in Markdown.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct JsonProfile {
+    #[serde(default)]
+    network: Option<String>,
+    #[serde(default)]
+    username: Option<String>,
+    #[serde(default)]
+    url: Option<Url>,
+}
+
+impl JsonProfile {
+    /// The contact a profile reads as: labeled by its network and linked to
+    /// its URL. With no URL, the username joins the label so it isn't lost.
+    fn into_contact(self) -> Option<Contact> {
+        let network = self.network.filter(|value| !value.trim().is_empty());
+        let username = self.username.filter(|value| !value.trim().is_empty());
+        let label = match (&self.url, network, username) {
+            (Some(_), Some(network), _) => network,
+            (None, Some(network), Some(username)) => format!("{network}: {username}"),
+            (_, Some(network), None) => network,
+            (_, None, Some(username)) => username,
+            (Some(url), None, None) => url.host_str().unwrap_or(url.as_str()).to_owned(),
+            (None, None, None) => return None,
+        };
+        Some(Contact {
+            label,
+            href: self.url,
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -125,7 +161,12 @@ pub fn import_json_resume(source: &str) -> Result<CvDocument, ParseError> {
         location,
         website: resume.basics.url,
         summary: resume.basics.summary.as_deref().map(RichText::literal),
-        contacts: Vec::new(),
+        contacts: resume
+            .basics
+            .profiles
+            .into_iter()
+            .filter_map(JsonProfile::into_contact)
+            .collect(),
         // photo/headline/address mapping lands with the core-extension
         // behavior task; the model carries the fields already.
         photo: resume.basics.image.clone(),
@@ -421,6 +462,24 @@ pub fn export_json_resume(cv: &CvDocument) -> serde_json::Value {
     }
     if let Some(headline) = &cv.profile.headline {
         basics["label"] = serde_json::Value::String(headline.clone());
+    }
+    if !cv.profile.contacts.is_empty() {
+        basics["profiles"] = cv
+            .profile
+            .contacts
+            .iter()
+            .map(|contact| match &contact.href {
+                Some(url) => json!({ "network": contact.label, "url": url }),
+                // The inverse of an imported profile with no URL, whose
+                // username joined its label as `Network: username`.
+                None => match contact.label.split_once(": ") {
+                    Some((network, username)) => {
+                        json!({ "network": network, "username": username })
+                    }
+                    None => json!({ "network": contact.label }),
+                },
+            })
+            .collect();
     }
     json!({
         "$schema": "https://raw.githubusercontent.com/jsonresume/resume-schema/master/schema.json",

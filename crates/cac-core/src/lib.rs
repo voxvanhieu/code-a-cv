@@ -10,8 +10,8 @@ mod packs;
 mod rich_text;
 
 pub use components::{
-    NATIVE_COMPONENTS, NativeComponent, component_kind, component_name, is_native_component,
-    is_native_kind,
+    NATIVE_COMPONENTS, NativeComponent, component_for_field, component_kind, component_name,
+    is_native_component, is_native_kind,
 };
 pub use date::{DatePoint, Period, PeriodError};
 pub use document::{
