@@ -487,3 +487,49 @@ fn numeric_proficiency_round_trips_through_markdown() {
     assert!(written.contains("Proficiency: 4"), "{written}");
     assert_eq!(parse_markdown(&written).unwrap(), cv);
 }
+
+#[test]
+fn a_field_custom_entries_lack_names_the_section_and_a_component() {
+    let error = parse_markdown(
+        "# A\n\n## Work Experience\n\n### Engineer\nOrganization: Acme\nPeriod: 2020–2024\n",
+    )
+    .unwrap_err()
+    .to_string();
+    assert_eq!(
+        error,
+        "line 6: `organization` is not supported by `custom` entries, which section `Work Experience` uses; name the component its entries need on the heading, like `## Work Experience {.experience}`, or put the information in prose or a bullet"
+    );
+    // The component comes from the field, never from the title's words.
+    for (field, component) in [
+        ("Institution: Example University", "{.education}"),
+        ("Score: 3.9", "{.education}"),
+        ("URL: https://example.com", "{.projects}"),
+        ("Publisher: ACM", "{.publications}"),
+        ("Proficiency: C1", "{.languages}"),
+        ("Phone: 123", "{.references}"),
+    ] {
+        // A Period the custom entry accepts makes the lines a field block.
+        let error = parse_markdown(&format!(
+            "# A\n\n## Kinh nghiệm\n\n### Entry\nPeriod: 2020–2024\n{field}\n"
+        ))
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains(&format!("like `## Kinh nghiệm {component}`")),
+            "{field}: {error}"
+        );
+    }
+}
+
+#[test]
+fn an_explicit_entry_kind_keeps_the_kind_advice() {
+    let error = parse_markdown(
+        "# A\n\n## Work Experience\n\n### Engineer\nKind: custom\nOrganization: Acme\n",
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("`organization` is not supported by `custom`; choose an appropriate Kind"),
+        "{error}"
+    );
+}

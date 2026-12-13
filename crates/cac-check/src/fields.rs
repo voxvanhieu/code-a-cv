@@ -131,7 +131,7 @@ fn message(key: &str, part: &str, suggestion: &FieldDef, prints_as: &str) -> Str
 }
 
 /// The key of a line written like a field, `Organzation: Acme`.
-fn field_line_key(line: &str) -> Option<&str> {
+pub(crate) fn field_line_key(line: &str) -> Option<&str> {
     let (key, value) = line.split_once(':')?;
     let key = key.trim();
     let valid = key.chars().next().is_some_and(char::is_alphabetic)

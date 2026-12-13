@@ -3,6 +3,7 @@
 
 mod fields;
 pub mod packs;
+mod sections;
 
 use cac_core::{CvDocument, EntryKind};
 use serde::Serialize;
@@ -139,6 +140,7 @@ pub fn check_content(cv: &CvDocument) -> Vec<Diagnostic> {
         ));
     }
     output.extend(fields::misspelled_fields(cv));
+    output.extend(sections::fields_custom_entries_lack(cv));
     output
 }
 

@@ -170,6 +170,10 @@ Defaults keep markup light. A section's id is its title as a slug (`Kinh
 nghiệm` becomes `kinh-nghiệm`), and when the id names a native component, that
 is the component. So `## Experience` needs no braces, while `## Work
 Experience` is a `custom` section unless it says `{.experience}`.
+When a `custom` entry carries a field another component takes, such as
+`Organization:`, the error or the `CAC105` warning from `cac check` names the
+section and suggests the component, like `## Work Experience {.experience}`.
+The suggestion comes from the field, never from the title's words.
 
 | Component | Default entry kind |
 |---|---|
