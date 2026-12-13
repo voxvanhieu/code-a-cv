@@ -311,13 +311,19 @@ fn a_bad_pattern_is_reported_by_check_set_doctor_and_build() {
         )));
     // From a sub-folder the path still leads to the file.
     fs::create_dir_all(root.join("notes")).unwrap();
-    cac(&root.join("notes"))
+    let output = cac(&root.join("notes"))
         .args(["build", "--format", "html"])
         .assert()
         .failure()
-        .stderr(predicates::str::contains(
-            "in `../.cac/settings.json`: invalid `naming`",
-        ));
+        .get_output()
+        .stderr
+        .clone();
+    // Windows joins `..` and the settings path with a backslash.
+    let stderr = String::from_utf8(output).unwrap().replace('\\', "/");
+    assert!(
+        stderr.contains("in `../.cac/settings.json`: invalid `naming`"),
+        "{stderr}"
+    );
 
     let fresh = self::project(None, &[]);
     let root = fresh.path();
