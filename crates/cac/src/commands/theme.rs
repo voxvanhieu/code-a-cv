@@ -130,15 +130,20 @@ struct ThemeSummary {
     min_cac: Option<String>,
 }
 
-/// Whether the running binary satisfies a `major.minor` requirement.
+/// Whether the running binary satisfies a `major.minor[.patch]` requirement.
 fn version_at_least(required: &str) -> bool {
+    version_satisfies(env!("CARGO_PKG_VERSION"), required)
+}
+
+/// Whether `running` is `required` or newer, comparing dot-separated numbers.
+fn version_satisfies(running: &str, required: &str) -> bool {
     let parse = |text: &str| -> Vec<u64> {
         text.split('.')
             .map(|part| part.trim().parse::<u64>().unwrap_or(0))
             .collect()
     };
     let required = parse(required);
-    let running = parse(env!("CARGO_PKG_VERSION"));
+    let running = parse(running);
     for index in 0..required.len().max(running.len()) {
         let need = required.get(index).copied().unwrap_or(0);
         let have = running.get(index).copied().unwrap_or(0);
@@ -150,6 +155,14 @@ fn version_at_least(required: &str) -> bool {
         }
     }
     true
+}
+
+/// The newer cac a registry theme needs, when the running binary is older.
+fn newer_cac_needed(theme: &ThemeSummary) -> Option<&str> {
+    theme
+        .min_cac
+        .as_deref()
+        .filter(|required| !version_at_least(required))
 }
 
 pub fn run(args: Args) -> Result<()> {
@@ -224,13 +237,37 @@ fn search(args: SearchArgs) -> Result<()> {
             || theme.name.to_ascii_lowercase().contains(&query)
             || theme.description.to_ascii_lowercase().contains(&query)
     };
+    let mut too_new = 0;
+    let mut print = |theme: &ThemeSummary, kind: Option<&str>| {
+        let mut labels = kind.map(str::to_owned).into_iter().collect::<Vec<_>>();
+        if let Some(required) = newer_cac_needed(theme) {
+            labels.push(format!("needs cac {required}"));
+            too_new += 1;
+        }
+        if labels.is_empty() {
+            println!("{}: {}", theme.name, theme.description);
+        } else {
+            println!(
+                "{} ({}): {}",
+                theme.name,
+                labels.join(", "),
+                theme.description
+            );
+        }
+    };
     for theme in registry.themes.iter().filter(|theme| matches(theme)) {
-        println!("{}: {}", theme.name, theme.description);
+        print(theme, None);
     }
     // Form themes surface with their kind, so `cac theme search` finds
     // them and `install` works through the same lookup.
     for theme in registry.forms.iter().filter(|theme| matches(theme)) {
-        println!("{} (form): {}", theme.name, theme.description);
+        print(theme, Some("form"));
+    }
+    if too_new > 0 {
+        eprintln!(
+            "note: themes marked `needs cac` won't install on cac {}; update cac to use them",
+            env!("CARGO_PKG_VERSION")
+        );
     }
     Ok(())
 }
@@ -238,7 +275,7 @@ fn search(args: SearchArgs) -> Result<()> {
 fn info(args: ThemeArgs) -> Result<()> {
     cac_render::validate_theme_name(&args.theme)?;
     let registry = registry()?;
-    find_theme(&registry, &args.theme)?;
+    let summary = find_theme(&registry, &args.theme)?;
     let theme = metadata(&args.theme)?;
     println!("NAME {}", theme.name);
     println!("DESCRIPTION {}", theme.description);
@@ -249,6 +286,14 @@ fn info(args: ThemeArgs) -> Result<()> {
     println!("LICENSE {}", theme.license);
     if let Some(preview) = theme.preview {
         println!("PREVIEW {preview}");
+    }
+    if let Some(required) = &summary.min_cac {
+        let status = if version_at_least(required) {
+            "".to_owned()
+        } else {
+            format!(" (you are running {})", env!("CARGO_PKG_VERSION"))
+        };
+        println!("REQUIRES cac {required} or newer{status}");
     }
     Ok(())
 }
@@ -278,13 +323,12 @@ fn install(args: InstallArgs) -> Result<()> {
 fn install_downloadable(name: &str, directory: &Path, force: bool) -> Result<()> {
     let registry = registry()?;
     let summary = find_theme(&registry, name)?;
-    if let Some(required) = &summary.min_cac
-        && !version_at_least(required)
-    {
-        return Err(Error::ThemeRegistry(format!(
-            "theme `{name}` requires cac {required} or newer; you are running {}",
-            env!("CARGO_PKG_VERSION")
-        )));
+    if let Some(required) = newer_cac_needed(summary) {
+        return Err(Error::ThemeNeedsNewerCac {
+            name: name.into(),
+            required: required.into(),
+            running: env!("CARGO_PKG_VERSION").into(),
+        });
     }
     let theme = metadata(name)?;
     let base = registry_base();

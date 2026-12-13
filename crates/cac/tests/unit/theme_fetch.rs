@@ -44,3 +44,12 @@ fn percent_escapes_decode_into_paths() {
 fn non_file_schemes_are_not_paths() {
     assert_eq!(file_resource_path("https://example.com/index.json"), None);
 }
+
+#[test]
+fn version_requirements_compare_numerically() {
+    assert!(version_satisfies("0.4.0", "0.4.0"));
+    assert!(version_satisfies("0.10.0", "0.4"));
+    assert!(version_satisfies("1.0.0", "0.99.9"));
+    assert!(!version_satisfies("0.3.0", "0.4.0"));
+    assert!(!version_satisfies("0.4.0", "0.4.1"));
+}

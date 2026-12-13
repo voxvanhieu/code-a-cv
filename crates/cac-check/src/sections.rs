@@ -6,7 +6,7 @@
 
 use cac_core::{CvDocument, SectionKind, component_for_field, normalize_key};
 
-use crate::{Diagnostic, Severity, diagnostic};
+use crate::{Diagnostic, Severity, diagnostic, fields::field_line_key};
 
 /// Warn about `Key: value` text in `custom` entries whose key is a core
 /// field another native component takes.
@@ -40,17 +40,6 @@ pub(crate) fn fields_custom_entries_lack(cv: &CvDocument) -> Vec<Diagnostic> {
         }
     }
     output
-}
-
-/// The key of a line written like a field, `Organization: Acme`.
-fn field_line_key(line: &str) -> Option<&str> {
-    let (key, value) = line.split_once(':')?;
-    let key = key.trim();
-    let valid = key.chars().next().is_some_and(char::is_alphabetic)
-        && key
-            .chars()
-            .all(|c| c.is_alphanumeric() || matches!(c, ' ' | '_' | '-'));
-    (valid && !value.starts_with("//")).then_some(key)
 }
 
 #[cfg(test)]
