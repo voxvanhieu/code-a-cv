@@ -1706,21 +1706,29 @@ fn registry_schema_two_lists_forms_and_gates_versions() {
             .to_string_lossy()
             .replace('\\', "/")
     );
-    // Search surfaces the form with its kind.
+    // Search surfaces the form with its kind, and marks a theme this cac
+    // is too old for, so a newcomer knows before trying to install it.
     Command::cargo_bin("cac")
         .unwrap()
         .env("CAC_THEME_REGISTRY", &env_registry)
         .args(["theme", "search", "form"])
         .assert()
         .success()
-        .stdout("meet-form (form): A test form\n");
-    // Info resolves through the forms list.
+        .stdout("meet-form (form, needs cac 99.0.0): A test form\n")
+        .stderr(predicates::str::contains(
+            "themes marked `needs cac` won't install on cac",
+        ));
+    // Info resolves through the forms list and states the requirement.
     Command::cargo_bin("cac")
         .unwrap()
         .env("CAC_THEME_REGISTRY", &env_registry)
         .args(["theme", "info", "meet-form"])
         .assert()
-        .success();
+        .success()
+        .stdout(predicates::str::contains(format!(
+            "REQUIRES cac 99.0.0 or newer (you are running {})",
+            env!("CARGO_PKG_VERSION")
+        )));
     // Install is gated on `min_cac` before anything downloads.
     Command::cargo_bin("cac")
         .unwrap()
@@ -1729,7 +1737,42 @@ fn registry_schema_two_lists_forms_and_gates_versions() {
         .args(["theme", "install", "meet-form", "--local"])
         .assert()
         .failure()
-        .stderr(predicates::str::contains("requires cac 99.0.0 or newer"));
+        .stderr(predicates::str::contains("requires cac 99.0.0 or newer"))
+        .stderr(predicates::str::contains("Update cac"));
+}
+
+#[test]
+fn registry_search_leaves_themes_this_cac_renders_unmarked() {
+    let directory = tempdir().unwrap();
+    let index = serde_json::json!({
+        "schema_version": 2,
+        "themes": [
+            {"name": "plain", "description": "No requirement"},
+            {"name": "met", "description": "Met requirement", "min_cac": "0.1"},
+        ],
+    });
+    fs::write(
+        directory.path().join("index.v2.json"),
+        serde_json::to_vec_pretty(&index).unwrap(),
+    )
+    .unwrap();
+    let env_registry = format!(
+        "file://{}",
+        directory
+            .path()
+            .canonicalize()
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/")
+    );
+    Command::cargo_bin("cac")
+        .unwrap()
+        .env("CAC_THEME_REGISTRY", &env_registry)
+        .args(["theme", "search"])
+        .assert()
+        .success()
+        .stdout("plain: No requirement\nmet: Met requirement\n")
+        .stderr("");
 }
 
 fn sha256_of(bytes: &[u8]) -> String {

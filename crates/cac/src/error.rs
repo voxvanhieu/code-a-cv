@@ -58,6 +58,14 @@ pub enum Error {
     SystemThemeName(String),
     #[error("theme registry error: {0}")]
     ThemeRegistry(String),
+    #[error(
+        "theme `{name}` requires cac {required} or newer; you are running {running}. Update cac (see Install in the README), or pick a theme that `cac theme search` lists without `needs cac`"
+    )]
+    ThemeNeedsNewerCac {
+        name: String,
+        required: String,
+        running: String,
+    },
     #[error("downloaded theme `{theme}` file `{path}` failed checksum verification")]
     ThemeChecksum { theme: String, path: String },
     #[error(
