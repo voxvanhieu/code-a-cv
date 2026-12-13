@@ -11,6 +11,7 @@ Options:
   -f, --format <FORMAT>        Build one or more output formats [default: pdf] [possible values: pdf, html]
   -o, --output <DIR>           Write artifacts to DIR (default: dist/ in the project), replacing existing artifacts
       --settings <FILE>        Read rendering settings from FILE; defaults to the project's .cac/settings.json
+      --naming <PATTERN>       Name the built files from PATTERN instead of the settings' `naming`, like '{name|slug}_{variant}'
       --tags <TAGS>            Keep shared content plus everything tagged with any of TAGS, drop the rest, and add the tags to the artifact name
       --only-tagged            With --tags: keep only content explicitly tagged for the variant, dropping shared sections and entries
   -h, --help                   Print help
