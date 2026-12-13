@@ -53,12 +53,18 @@ pub enum SettingsError {
     DocumentDate(String),
     #[error("invalid `root` value `{0}`; expected a CV file name without directory components")]
     Root(String),
-    #[error(
-        "invalid `naming` value `{0}`; expected a non-empty file name pattern without directory components"
-    )]
-    Naming(String),
+    #[error("invalid `naming` value `{value}`: {source}")]
+    Naming {
+        value: String,
+        source: cac_core::NamePatternError,
+    },
     #[error("`theme` and `themeProject` must contain the same theme name")]
     ThemeProjectMismatch,
+    #[error("in `{path}`: {source}")]
+    Invalid {
+        path: String,
+        source: Box<SettingsError>,
+    },
 }
 
 impl Settings {
@@ -72,7 +78,10 @@ impl Settings {
             path: path.display().to_string(),
             source,
         })?;
-        Self::validate(settings)
+        Self::validate(settings).map_err(|source| SettingsError::Invalid {
+            path: path.display().to_string(),
+            source: Box::new(source),
+        })
     }
 
     /// Check settings and return them unchanged when they are valid.
@@ -82,10 +91,8 @@ impl Settings {
         {
             return Err(SettingsError::Root(root.clone()));
         }
-        if let Some(naming) = &settings.naming
-            && !valid_root(naming)
-        {
-            return Err(SettingsError::Naming(naming.clone()));
+        if let Some(naming) = &settings.naming {
+            parse_naming(naming)?;
         }
         if let Some(theme) = &settings.theme {
             validate_theme_name(theme)?;
@@ -114,10 +121,28 @@ impl Settings {
         self.style.clone().unwrap_or_default()
     }
 
+    /// The file name pattern built CVs take: the settings' `naming`, or
+    /// the CV's own file name.
+    pub fn naming_pattern(&self) -> Result<cac_core::NamePattern, SettingsError> {
+        match &self.naming {
+            Some(naming) => parse_naming(naming),
+            None => Ok(cac_core::NamePattern::default_pattern()),
+        }
+    }
+
     /// The theme the settings name, or [`DEFAULT_THEME`].
     pub fn theme_name(&self) -> &str {
         self.theme.as_deref().unwrap_or(DEFAULT_THEME)
     }
+}
+
+/// Read a `naming` pattern (the setting or `--naming`), naming the value
+/// in the error.
+pub fn parse_naming(naming: &str) -> Result<cac_core::NamePattern, SettingsError> {
+    cac_core::NamePattern::parse(naming).map_err(|source| SettingsError::Naming {
+        value: naming.to_owned(),
+        source,
+    })
 }
 
 fn valid_root(root: &str) -> bool {
@@ -161,8 +186,8 @@ pub fn settings_schema() -> serde_json::Value {
             },
             "naming": {
                 "type": "string",
-                "pattern": "^(?!\\.{1,2}$)[^/\\\\]+$",
-                "description": "Build artifact filename. The file extension is added automatically."
+                "minLength": 1,
+                "description": "File name pattern for built CVs, without the extension. Text plus {token} or {token|filter} placeholders: tokens name, first, last, initials, file, variant, variant_leaf, tags, theme, locale, date or date:FORMAT (strftime); filters lower, upper, title, ascii, kebab, snake, pascal, slug. Example: {name|slug}_{variant}_{date:%Y%m%d}. The variant and --tags are appended when the pattern leaves them out."
             },
             "theme": {
                 "type": "string",
