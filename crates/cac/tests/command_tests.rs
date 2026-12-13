@@ -2132,3 +2132,68 @@ fn a_heading_without_a_component_is_named_when_its_fields_need_one() {
         "warning[CAC105] cv.md:6: `Organization:` prints as text, because section `Work Experience` uses `custom` entries, which have no such field; name the component on the heading, like `## Work Experience {.experience}`\n",
     );
 }
+
+#[test]
+fn convert_reads_a_split_cv_and_its_variants_whole() {
+    let directory = tempdir().unwrap();
+    let project = directory.path().join("cv");
+    let cac = |args: &[&str]| {
+        let mut command = Command::cargo_bin("cac").unwrap();
+        command.current_dir(&project).args(args);
+        command
+    };
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .args(["new", "cv"])
+        .assert()
+        .success();
+    let before = cac(&["convert", "cv.md", "--format", "json"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    cac(&["split"]).assert().success();
+    assert!(
+        fs::read_to_string(project.join("cv.md"))
+            .unwrap()
+            .contains("{{experience}}")
+    );
+    // The split CV converts to the same document it was before the split.
+    cac(&["convert", "cv.md", "--format", "json"])
+        .assert()
+        .success()
+        .stdout(String::from_utf8(before).unwrap());
+    let markdown = cac(&["convert", "cv.md", "-f", "markdown"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let markdown = String::from_utf8(markdown).unwrap();
+    assert!(!markdown.contains("{{"), "{markdown}");
+    assert!(markdown.contains("## Experience"), "{markdown}");
+
+    // A variant folder converts with its own changes applied.
+    fs::create_dir(project.join("backend")).unwrap();
+    fs::write(
+        project.join("backend/cv.md"),
+        "---\ndrop: [education]\n---\n",
+    )
+    .unwrap();
+    let json = cac(&["convert", "backend", "-f", "json"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let document: serde_json::Value = serde_json::from_slice(&json).unwrap();
+    let ids: Vec<_> = document["sections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|section| section["id"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(ids, ["experience", "skills"]);
+}
