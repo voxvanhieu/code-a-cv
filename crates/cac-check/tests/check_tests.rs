@@ -40,3 +40,30 @@ fn contact_omission_is_advisory_and_labeled_links_count_as_contact_methods() {
         assert!(check_content(&parse(source, InputFormat::Markdown).unwrap()).is_empty());
     }
 }
+
+#[test]
+fn a_field_line_a_custom_section_printed_as_text_suggests_a_component() {
+    let source = "# Ada\n\nada@example.com\n\n## Work Experience\n\n### Engineer\nOrganization: FinPay Asia\n\n- Cut build time by 40%\n\n## Certifications\n\n### AWS Solutions Architect\nIssued: 2022\n";
+    let cv = parse(source, InputFormat::Markdown).unwrap();
+    let diagnostics: Vec<_> = check_content(&cv)
+        .into_iter()
+        .filter(|value| value.code == "CAC105")
+        .collect();
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+    assert_eq!(diagnostics[0].path, "sections[0].entries[0]");
+    assert_eq!(
+        diagnostics[0].message,
+        "`Organization:` prints as text, because section `Work Experience` uses `custom` entries, which have no such field; name the component on the heading, like `## Work Experience {.experience}`"
+    );
+}
+
+#[test]
+fn sections_with_a_component_get_no_custom_hint() {
+    let source = "# Ada\n\nada@example.com\n\n## Work Experience {.experience}\n\n### Engineer\nOrganization: FinPay Asia\n\n- Cut build time by 40%\n";
+    let cv = parse(source, InputFormat::Markdown).unwrap();
+    assert!(
+        check_content(&cv)
+            .iter()
+            .all(|value| value.code != "CAC105")
+    );
+}

@@ -84,6 +84,22 @@ pub fn component_name(kind: &SectionKind) -> &str {
     }
 }
 
+/// The native component whose entries take a core field that `custom`
+/// entries lack, such as `experience` for `organization`. Messages use it to
+/// suggest a section's component from the fields its entries carry, never
+/// from the section's title.
+pub fn component_for_field(key: &str) -> Option<&'static str> {
+    match key {
+        "organization" | "location" => Some("experience"),
+        "institution" | "score" => Some("education"),
+        "url" => Some("projects"),
+        "publisher" => Some("publications"),
+        "proficiency" => Some("languages"),
+        "role" | "email" | "phone" | "note" => Some("references"),
+        _ => None,
+    }
+}
+
 /// Whether a section kind is a native component (rendered by every theme).
 pub fn is_native_kind(kind: &SectionKind) -> bool {
     is_native_component(component_name(kind))

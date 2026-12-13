@@ -2028,3 +2028,36 @@ fn the_0_3_spellings_are_gone() {
         .stdout(predicates::str::contains("name = \"Ada Lovelace\""))
         .stderr("");
 }
+
+#[test]
+fn a_heading_without_a_component_is_named_when_its_fields_need_one() {
+    let directory = tempdir().unwrap();
+    let cac = |args: &[&str]| {
+        let mut command = Command::cargo_bin("cac").unwrap();
+        command.current_dir(directory.path()).args(args);
+        command
+    };
+    fs::write(settings_file(directory.path()), CLASSIC_SETTINGS).unwrap();
+    // A field block the custom entry can't hold stops the check, naming the
+    // section and the component to add.
+    fs::write(
+        directory.path().join("cv.md"),
+        "# Ada\nEmail: ada@example.com\n\n## Work Experience\n\n### Engineer\nOrganization: FinPay Asia\nPeriod: 2020 - 2022\n\n- Cut build time by 40%\n",
+    )
+    .unwrap();
+    cac(&["check"])
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains(
+            "cv.md: line 7: `organization` is not supported by `custom` entries, which section `Work Experience` uses; name the component its entries need on the heading, like `## Work Experience {.experience}`",
+        ));
+    // A lone field line becomes text; check says why, on the entry's line.
+    fs::write(
+        directory.path().join("cv.md"),
+        "# Ada\nEmail: ada@example.com\n\n## Work Experience\n\n### Engineer\nOrganization: FinPay Asia\n\n- Cut build time by 40%\n",
+    )
+    .unwrap();
+    cac(&["check"]).assert().success().stderr(
+        "warning[CAC105] cv.md:6: `Organization:` prints as text, because section `Work Experience` uses `custom` entries, which have no such field; name the component on the heading, like `## Work Experience {.experience}`\n",
+    );
+}

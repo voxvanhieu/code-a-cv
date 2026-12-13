@@ -83,6 +83,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Print the version with `-V` (and `--version`), the usual short flag.
 - `cac build -o -` writes a single format to standard output (`--format html` or `--format pdf`) with status lines on stderr, instead of creating a folder named `-`.
 - `cac check` prints diagnostics on stderr as `warning[CAC301] file:line: message`, leaving only `PASS` or `FAIL` on stdout, and no longer adds a second `error: CV checks failed` line.
+- A section that uses `custom` because its heading names no component, like `## Work Experience`, is named when its entries carry a field `custom` lacks: the parse error says "which section `Work Experience` uses; name the component its entries need on the heading, like `## Work Experience {.experience}`", and a lone `Organization:` line that became text gets a `CAC105` warning from `cac check` saying the same. The component is chosen from the field, not the title.
 - `cac theme init --no-input` never prompts and names the missing arguments instead, for scripts and CI.
 - A missing theme names the folders that were searched and suggests `cac theme list` or `cac theme install <name>`; `theme remove` names the folder it checked.
 
