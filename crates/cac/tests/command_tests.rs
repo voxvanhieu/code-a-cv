@@ -2028,3 +2028,33 @@ fn the_0_3_spellings_are_gone() {
         .stdout(predicates::str::contains("name = \"Ada Lovelace\""))
         .stderr("");
 }
+
+#[test]
+fn new_from_a_json_resume_with_profiles_keeps_them_as_contacts() {
+    let directory = tempdir().unwrap();
+    fs::write(
+        directory.path().join("resume.json"),
+        r#"{"basics": {"name": "Ada Lovelace", "email": "ada@example.com",
+            "profiles": [{"network": "GitHub", "username": "ada", "url": "https://github.com/ada"}]}}"#,
+    )
+    .unwrap();
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .args(["new", "imported", "--from", "resume.json"])
+        .assert()
+        .success();
+    let cv = fs::read_to_string(directory.path().join("imported/cv.md")).unwrap();
+    assert!(
+        cv.contains("Contact: [GitHub](https://github.com/ada)"),
+        "{cv}"
+    );
+    // And the CV exports back to JSON Resume with the profile.
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path().join("imported"))
+        .args(["convert", "cv.md", "-f", "jsonresume"])
+        .assert()
+        .success()
+        .stdout(predicates::str::contains(r#""network": "GitHub""#));
+}

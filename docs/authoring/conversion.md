@@ -20,6 +20,9 @@ export verifies that reparsing preserves the supplied document and fails if it
 cannot represent the data without loss.
 
 JSON Resume supports a smaller subset: basics, work, education, and skills.
+Each `basics.profiles` item becomes a header contact labeled with its network
+and linked to its URL (`Contact: [GitHub](https://github.com/ada)`), and
+contacts export back as profiles.
 Import rejects unsupported fields. Export fails if it would lose content,
 formatting, custom sections, order, or metadata. An omitted end date stays unknown;
 it does not implicitly mean an ongoing role. Prefer a native format when you need
