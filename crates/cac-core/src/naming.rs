@@ -122,7 +122,9 @@ pub enum NamePatternError {
     Empty,
     #[error("`{0}` is not a file name; write a name or a token like {{file}}")]
     NoName(String),
-    #[error("`{{` at byte {0} is never closed; end the token with `}}`")]
+    #[error(
+        "`{{` at byte {0} is never closed; end the token with `}}` (in a shell, quote a pattern that has `|`: '{{name|slug}}')"
+    )]
     Unclosed(usize),
     #[error("`}}` at byte {0} closes no token; tokens look like `{{name}}`")]
     StrayClose(usize),

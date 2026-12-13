@@ -155,7 +155,7 @@ fn mistakes_are_named_with_what_to_write_instead() {
     );
     assert_eq!(
         error("cv_{name"),
-        "`{` at byte 3 is never closed; end the token with `}`"
+        "`{` at byte 3 is never closed; end the token with `}` (in a shell, quote a pattern that has `|`: '{name|slug}')"
     );
     assert_eq!(
         error("cv}"),
@@ -163,7 +163,7 @@ fn mistakes_are_named_with_what_to_write_instead() {
     );
     assert_eq!(
         error("{a{b}"),
-        "`{` at byte 0 is never closed; end the token with `}`"
+        "`{` at byte 0 is never closed; end the token with `}` (in a shell, quote a pattern that has `|`: '{name|slug}')"
     );
     assert!(error("{}").starts_with("`{}` names no token"));
     assert_eq!(

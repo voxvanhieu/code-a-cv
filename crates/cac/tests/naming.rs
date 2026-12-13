@@ -328,6 +328,14 @@ fn a_bad_pattern_is_reported_by_check_set_doctor_and_build() {
         .stderr(
             "error: cannot set `naming`: invalid `naming` value `{{name}}`: `{{name}}` uses double braces; file name tokens take single braces: `{name}`\n",
         );
+    // What a shell passes on when `{name|slug}` goes in unquoted.
+    cac(root)
+        .args(["set", "naming", "{name"])
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains(
+            "never closed; end the token with `}` (in a shell, quote a pattern that has `|`: '{name|slug}')",
+        ));
     cac(root)
         .args(["set", "naming", "{date:%Q}"])
         .assert()
