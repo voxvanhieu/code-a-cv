@@ -1706,21 +1706,29 @@ fn registry_schema_two_lists_forms_and_gates_versions() {
             .to_string_lossy()
             .replace('\\', "/")
     );
-    // Search surfaces the form with its kind.
+    // Search surfaces the form with its kind, and marks a theme this cac
+    // is too old for, so a newcomer knows before trying to install it.
     Command::cargo_bin("cac")
         .unwrap()
         .env("CAC_THEME_REGISTRY", &env_registry)
         .args(["theme", "search", "form"])
         .assert()
         .success()
-        .stdout("meet-form (form): A test form\n");
-    // Info resolves through the forms list.
+        .stdout("meet-form (form, needs cac 99.0.0): A test form\n")
+        .stderr(predicates::str::contains(
+            "themes marked `needs cac` won't install on cac",
+        ));
+    // Info resolves through the forms list and states the requirement.
     Command::cargo_bin("cac")
         .unwrap()
         .env("CAC_THEME_REGISTRY", &env_registry)
         .args(["theme", "info", "meet-form"])
         .assert()
-        .success();
+        .success()
+        .stdout(predicates::str::contains(format!(
+            "REQUIRES cac 99.0.0 or newer (you are running {})",
+            env!("CARGO_PKG_VERSION")
+        )));
     // Install is gated on `min_cac` before anything downloads.
     Command::cargo_bin("cac")
         .unwrap()
@@ -1729,7 +1737,42 @@ fn registry_schema_two_lists_forms_and_gates_versions() {
         .args(["theme", "install", "meet-form", "--local"])
         .assert()
         .failure()
-        .stderr(predicates::str::contains("requires cac 99.0.0 or newer"));
+        .stderr(predicates::str::contains("requires cac 99.0.0 or newer"))
+        .stderr(predicates::str::contains("Update cac"));
+}
+
+#[test]
+fn registry_search_leaves_themes_this_cac_renders_unmarked() {
+    let directory = tempdir().unwrap();
+    let index = serde_json::json!({
+        "schema_version": 2,
+        "themes": [
+            {"name": "plain", "description": "No requirement"},
+            {"name": "met", "description": "Met requirement", "min_cac": "0.1"},
+        ],
+    });
+    fs::write(
+        directory.path().join("index.v2.json"),
+        serde_json::to_vec_pretty(&index).unwrap(),
+    )
+    .unwrap();
+    let env_registry = format!(
+        "file://{}",
+        directory
+            .path()
+            .canonicalize()
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/")
+    );
+    Command::cargo_bin("cac")
+        .unwrap()
+        .env("CAC_THEME_REGISTRY", &env_registry)
+        .args(["theme", "search"])
+        .assert()
+        .success()
+        .stdout("plain: No requirement\nmet: Met requirement\n")
+        .stderr("");
 }
 
 fn sha256_of(bytes: &[u8]) -> String {
@@ -2027,6 +2070,132 @@ fn the_0_3_spellings_are_gone() {
         .success()
         .stdout(predicates::str::contains("name = \"Ada Lovelace\""))
         .stderr("");
+}
+
+#[test]
+fn check_suggests_the_field_a_misspelled_entry_field_meant() {
+    let directory = tempdir().unwrap();
+    let cac = |args: &[&str]| {
+        let mut command = Command::cargo_bin("cac").unwrap();
+        command.current_dir(directory.path()).args(args);
+        command
+    };
+    fs::write(settings_file(directory.path()), CLASSIC_SETTINGS).unwrap();
+    fs::write(
+        directory.path().join("cv.md"),
+        "# Ada\nEmail: ada@example.com\n\n## Experience\n\n### Engineer\nCompany: FinPay Asia\nPeriod: 2020 - 2022\n\n- Cut build time by 40%\n",
+    )
+    .unwrap();
+    let expected = "warning[CAC205] cv.md:6: `Company:` is not a field of experience entries, so it prints as a plain label; did you mean `Organization:`?\n";
+    cac(&["check"])
+        .assert()
+        .success()
+        .stdout("PASS\n")
+        .stderr(expected);
+    // Under --strict the suggestion fails the check, like any diagnostic.
+    cac(&["check", "--strict"])
+        .assert()
+        .failure()
+        .stdout("FAIL\n")
+        .stderr(expected);
+}
+
+#[test]
+fn a_heading_without_a_component_is_named_when_its_fields_need_one() {
+    let directory = tempdir().unwrap();
+    let cac = |args: &[&str]| {
+        let mut command = Command::cargo_bin("cac").unwrap();
+        command.current_dir(directory.path()).args(args);
+        command
+    };
+    fs::write(settings_file(directory.path()), CLASSIC_SETTINGS).unwrap();
+    // A field block the custom entry can't hold stops the check, naming the
+    // section and the component to add.
+    fs::write(
+        directory.path().join("cv.md"),
+        "# Ada\nEmail: ada@example.com\n\n## Work Experience\n\n### Engineer\nOrganization: FinPay Asia\nPeriod: 2020 - 2022\n\n- Cut build time by 40%\n",
+    )
+    .unwrap();
+    cac(&["check"])
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains(
+            "cv.md: line 7: `organization` is not supported by `custom` entries, which section `Work Experience` uses; name the component its entries need on the heading, like `## Work Experience {.experience}`",
+        ));
+    // A lone field line becomes text; check says why, on the entry's line.
+    fs::write(
+        directory.path().join("cv.md"),
+        "# Ada\nEmail: ada@example.com\n\n## Work Experience\n\n### Engineer\nOrganization: FinPay Asia\n\n- Cut build time by 40%\n",
+    )
+    .unwrap();
+    cac(&["check"]).assert().success().stderr(
+        "warning[CAC105] cv.md:6: `Organization:` prints as text, because section `Work Experience` uses `custom` entries, which have no such field; name the component on the heading, like `## Work Experience {.experience}`\n",
+    );
+}
+
+#[test]
+fn convert_reads_a_split_cv_and_its_variants_whole() {
+    let directory = tempdir().unwrap();
+    let project = directory.path().join("cv");
+    let cac = |args: &[&str]| {
+        let mut command = Command::cargo_bin("cac").unwrap();
+        command.current_dir(&project).args(args);
+        command
+    };
+    Command::cargo_bin("cac")
+        .unwrap()
+        .current_dir(directory.path())
+        .args(["new", "cv"])
+        .assert()
+        .success();
+    let before = cac(&["convert", "cv.md", "--format", "json"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    cac(&["split"]).assert().success();
+    assert!(
+        fs::read_to_string(project.join("cv.md"))
+            .unwrap()
+            .contains("{{experience}}")
+    );
+    // The split CV converts to the same document it was before the split.
+    cac(&["convert", "cv.md", "--format", "json"])
+        .assert()
+        .success()
+        .stdout(String::from_utf8(before).unwrap());
+    let markdown = cac(&["convert", "cv.md", "-f", "markdown"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let markdown = String::from_utf8(markdown).unwrap();
+    assert!(!markdown.contains("{{"), "{markdown}");
+    assert!(markdown.contains("## Experience"), "{markdown}");
+
+    // A variant folder converts with its own changes applied.
+    fs::create_dir(project.join("backend")).unwrap();
+    fs::write(
+        project.join("backend/cv.md"),
+        "---\ndrop: [education]\n---\n",
+    )
+    .unwrap();
+    let json = cac(&["convert", "backend", "-f", "json"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let document: serde_json::Value = serde_json::from_slice(&json).unwrap();
+    let ids: Vec<_> = document["sections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|section| section["id"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(ids, ["experience", "skills"]);
 }
 
 #[test]
