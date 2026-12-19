@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.0]
+
+Released on 2026-12-20.
+
 ### CV projects
 
 - Settings move to `.cac/settings.json`. Every command finds the project by walking up to the nearest folder with `.cac/settings.json`, so `cac build` works from any sub-folder. A `settings.json` beside the CV stops the command with a message saying where to move it; there is no migration command.
