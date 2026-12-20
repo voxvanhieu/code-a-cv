@@ -40,7 +40,13 @@ npm install -g @voxvanhieu/code-a-cv@latest
 
 ### Windows
 
-Winget installation will be available in a future release. For now, download `cac-x86_64-pc-windows-msvc.zip` from the [latest release](https://github.com/voxvanhieu/code-a-cv/releases/latest), extract `cac.exe`, and add its directory to `PATH`.
+Install with WinGet:
+
+```powershell
+winget install --id voxvanhieu.code-a-cv --exact --source winget
+```
+
+New versions reach WinGet after review in the WinGet package repository, so they can arrive later than the [GitHub release](https://github.com/voxvanhieu/code-a-cv/releases/latest). You can also download `cac-x86_64-pc-windows-msvc.zip` from there, extract `cac.exe`, and add its directory to `PATH`.
 
 ### Linux
 
