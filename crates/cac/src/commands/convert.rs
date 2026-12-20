@@ -6,14 +6,17 @@ use clap::Args as ClapArgs;
 
 use crate::cli::CvFormat;
 use crate::error::Result;
-use crate::source::{is_stdio, print_result, read_cv, write_stdout};
+use crate::source::{is_stdio, print_result, write_stdout};
 
 pub const ABOUT: &str = "Convert a CV to another source format";
-pub const AFTER_HELP: &str = "Examples:\n  cac convert cv.md --format json\n  cac convert cv.yaml -f markdown -o cv.md\n  cat cv.json | cac convert - --input-format json -f toml";
+pub const AFTER_HELP: &str = "Examples:\n  cac convert cv.md --format json\n  cac convert backend -f json -o backend.json\n  cac convert cv.yaml -f markdown -o cv.md\n  cat cv.json | cac convert - --input-format json -f toml";
 
 #[derive(ClapArgs)]
 pub struct Args {
-    #[arg(value_name = "FILE", help = "Read a CV source file; use - for stdin")]
+    #[arg(
+        value_name = "CV",
+        help = "Read a CV file with its section files, or a variant folder (like backend); use - for stdin"
+    )]
     input: PathBuf,
     #[arg(
         long,
@@ -40,7 +43,15 @@ pub struct Args {
 }
 
 pub fn run(args: Args) -> Result<()> {
-    let cv = read_cv(&args.input, args.input_format)?;
+    // Read the CV the way `build` and `check` do: a Markdown CV is joined
+    // with its section files (`{{experience}}` lines), and a folder is a
+    // variant, so a split CV converts whole.
+    let project = crate::project::Project::discover(&crate::project::start_for(Some(&args.input)))?;
+    let loaded = crate::folder::load_input(&project, Some(&args.input), args.input_format)?;
+    for note in &loaded.notes {
+        eprintln!("warning: {note}");
+    }
+    let cv = loaded.cv;
     let content = match args.format {
         CvFormat::Markdown => to_markdown_checked(&cv)?,
         CvFormat::Yaml => serde_yaml_ng::to_string(&cv)?,

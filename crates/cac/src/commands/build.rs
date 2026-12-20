@@ -2,17 +2,19 @@ use std::fs;
 use std::io::Write as _;
 use std::path::PathBuf;
 
+use cac_core::{NamePattern, NameValues};
+use chrono::NaiveDateTime;
 use clap::{Args as ClapArgs, ValueEnum};
 
 use crate::cli::CvFormat;
 use crate::commands::schema;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::folder;
 use crate::project::{self, Project};
 use crate::source::{is_stdio, print_result};
 
 pub const ABOUT: &str = "Validate and render a CV as PDF or HTML";
-pub const AFTER_HELP: &str = "Examples:\n  cac build\n  cac build backend\n  cac build --all --format pdf,html\n  cac build cv.yaml\n  cat cv.md | cac build -";
+pub const AFTER_HELP: &str = "File names come from the settings' `naming` pattern, or from --naming: text plus {token} or {token|filter}. Tokens: name, first, last, initials, file, variant, variant_leaf, tags, theme, locale, date, date:FORMAT (strftime, like %Y%m%d). Filters: lower, upper, title, ascii, kebab, snake, pascal, slug. The variant and --tags are appended when the pattern leaves them out. {date} reads `document_date` from the settings, else SOURCE_DATE_EPOCH, else the local clock.\n\nExamples:\n  cac build\n  cac build backend\n  cac build --all --format pdf,html\n  cac build --all --naming '{name|slug}_{variant}_{date:%Y%m%d}'\n  cac build cv.yaml\n  cat cv.md | cac build -";
 
 #[derive(ClapArgs, Clone)]
 pub struct Args {
@@ -58,6 +60,12 @@ pub struct Args {
     pub(crate) settings: Option<PathBuf>,
     #[arg(
         long,
+        value_name = "PATTERN",
+        help = "Name the built files from PATTERN instead of the settings' `naming`, like '{name|slug}_{variant}'"
+    )]
+    naming: Option<String>,
+    #[arg(
+        long,
         value_name = "TAGS",
         value_delimiter = ',',
         help = "Keep shared content plus everything tagged with any of TAGS, drop the rest, and add the tags to the artifact name"
@@ -68,6 +76,10 @@ pub struct Args {
         help = "With --tags: keep only content explicitly tagged for the variant, dropping shared sections and entries"
     )]
     only_tagged: bool,
+    /// The clock reading `{date}` falls back to; `cac dev` fixes it when
+    /// it starts, so every rebuild writes the same file names.
+    #[arg(skip)]
+    pub(crate) started: Option<NaiveDateTime>,
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
@@ -115,8 +127,14 @@ pub fn run(args: Args) -> Result<()> {
     let tags = variant_tags(&args.tags)?;
     let render_options = project.render_options(settings.clone());
     let resolved_style = cac_render::resolved_style_with_theme(&render_options)?;
-    let stems = artifact_stems(settings.naming.as_deref(), &loaded)?;
-    for (loaded, mut stem) in loaded.into_iter().zip(stems) {
+    let stems = if to_stdout {
+        vec![String::new(); loaded.len()]
+    } else {
+        let naming = Naming::new(&args, &project)?;
+        let tags = tags.iter().flatten().cloned().collect::<Vec<_>>();
+        artifact_stems(&naming, &loaded, &tags, &settings, &resolved_style.locale)?
+    };
+    for (loaded, stem) in loaded.into_iter().zip(stems) {
         if let Some(variant) = &loaded.variant {
             status(to_stdout, &format!("VARIANT {variant}"));
         }
@@ -158,7 +176,6 @@ pub fn run(args: Args) -> Result<()> {
                 .ok_or(crate::error::Error::NoTagMatches(listed))?;
                 let name = tags.iter().cloned().collect::<Vec<_>>().join("_");
                 status(to_stdout, &format!("VARIANT {name}"));
-                stem = format!("{stem}-{name}");
                 kept
             }
         };
@@ -190,25 +207,115 @@ pub fn run(args: Args) -> Result<()> {
     Ok(())
 }
 
-/// The name each CV's artifacts start with: the settings' `naming` or the
-/// CV's file name, then the variant with `/` as `-`. Two variants that
-/// would share a name are an error, before anything is written.
-fn artifact_stems(naming: Option<&str>, loaded: &[folder::Loaded]) -> Result<Vec<String>> {
+/// The file name pattern for a build and where it came from, for
+/// messages.
+struct Naming {
+    pattern: NamePattern,
+    source: String,
+    time: Option<NaiveDateTime>,
+}
+
+impl Naming {
+    fn new(args: &Args, project: &Project) -> Result<Self> {
+        let (pattern, source) = match &args.naming {
+            Some(naming) => (
+                NamePattern::parse(naming).map_err(|error| {
+                    Error::Message(format!("invalid `--naming` value `{naming}`: {error}"))
+                })?,
+                "`--naming`".to_owned(),
+            ),
+            None => (
+                project.settings.naming_pattern()?,
+                match (&project.settings.naming, &project.settings_path) {
+                    (Some(_), Some(path)) => format!("`naming` in `{}`", path.display()),
+                    _ => "the CV's file name".to_owned(),
+                },
+            ),
+        };
+        let time = if pattern.uses_date() {
+            Some(build_time(&project.settings, args.started)?)
+        } else {
+            None
+        };
+        Ok(Self {
+            pattern,
+            source,
+            time,
+        })
+    }
+}
+
+/// The time `{date}` formats: the settings' `document_date`, then
+/// `SOURCE_DATE_EPOCH` (UTC, as reproducible builds set it), then the
+/// local clock, read once per command.
+fn build_time(
+    settings: &cac_render::Settings,
+    started: Option<NaiveDateTime>,
+) -> Result<NaiveDateTime> {
+    if let Some(date) = &settings.document_date {
+        // Settings::validate checked the format when the settings were read.
+        if let Ok(date) = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d") {
+            return Ok(date.and_time(chrono::NaiveTime::MIN));
+        }
+    }
+    if let Some(epoch) = std::env::var_os("SOURCE_DATE_EPOCH") {
+        let text = epoch.to_string_lossy();
+        return text
+            .trim()
+            .parse::<i64>()
+            .ok()
+            .and_then(|seconds| chrono::DateTime::from_timestamp(seconds, 0))
+            .map(|time| time.naive_utc())
+            .ok_or_else(|| {
+                Error::Message(format!(
+                    "SOURCE_DATE_EPOCH is `{text}`; set it to a whole number of seconds since 1970, or unset it"
+                ))
+            });
+    }
+    Ok(started.unwrap_or_else(|| chrono::Local::now().naive_local()))
+}
+
+/// The name each CV's artifacts start with, from the naming pattern. Two
+/// CVs that would share a name (ignoring case, as macOS and Windows do)
+/// are an error, before anything is written.
+fn artifact_stems(
+    naming: &Naming,
+    loaded: &[folder::Loaded],
+    tags: &[String],
+    settings: &cac_render::Settings,
+    locale: &str,
+) -> Result<Vec<String>> {
     let mut seen = std::collections::BTreeMap::<String, String>::new();
     let mut stems = Vec::with_capacity(loaded.len());
     for cv in loaded {
-        let base = naming.unwrap_or(&cv.stem);
-        let stem = match &cv.variant {
-            Some(variant) => format!("{base}-{}", variant.replace('/', "-")),
-            None => base.to_owned(),
-        };
         let name = cv.variant.as_ref().map_or_else(
             || "the main CV".to_owned(),
             |variant| format!("`{variant}`"),
         );
-        if let Some(other) = seen.insert(stem.clone(), name.clone()) {
-            return Err(crate::error::Error::Message(format!(
-                "variants {other} and {name} would both write `{stem}`; rename one of the variant folders"
+        let values = NameValues {
+            name: &cv.cv.profile.name,
+            file: &cv.stem,
+            variant: cv.variant.as_deref(),
+            tags,
+            theme: settings.theme_name(),
+            locale: cv.locale.as_deref().unwrap_or(locale),
+            time: naming.time.unwrap_or_default(),
+        };
+        let stem = naming.pattern.render(&values).map_err(|error| {
+            Error::Message(format!(
+                "cannot name {name} with {}: {error}",
+                naming.source
+            ))
+        })?;
+        if let Some(other) = seen.insert(stem.to_lowercase(), name.clone()) {
+            let both = if other.starts_with('`') {
+                format!("variants {other} and {name}")
+            } else {
+                format!("{other} and {name}")
+            };
+            return Err(Error::Message(format!(
+                "{both} would both write `{stem}`; rename one of the variant folders (the name comes from {})",
+                naming.source
             )));
         }
         stems.push(stem);
@@ -328,6 +435,20 @@ mod tests {
         assert!(tags(&["-backend"]).is_err());
     }
 
+    fn naming(pattern: &str) -> Naming {
+        let pattern = NamePattern::parse(pattern).unwrap();
+        Naming {
+            time: pattern.uses_date().then(chrono::NaiveDateTime::default),
+            pattern,
+            source: "`--naming`".to_owned(),
+        }
+    }
+
+    fn stems(pattern: &str, cvs: &[folder::Loaded], tags: &[String]) -> Result<Vec<String>> {
+        let settings = cac_render::Settings::default();
+        artifact_stems(&naming(pattern), cvs, tags, &settings, "en")
+    }
+
     #[test]
     fn artifact_names_add_the_variant_with_dashes() {
         let cvs = [
@@ -336,19 +457,72 @@ mod tests {
             loaded("cv", Some("backend/senior")),
         ];
         assert_eq!(
-            artifact_stems(None, &cvs).unwrap(),
+            stems("{file}", &cvs, &[]).unwrap(),
             ["cv", "cv-backend", "cv-backend-senior"]
         );
         assert_eq!(
-            artifact_stems(Some("Ada_Lovelace"), &cvs[1..]).unwrap(),
+            stems("Ada_Lovelace", &cvs[1..], &[]).unwrap(),
             ["Ada_Lovelace-backend", "Ada_Lovelace-backend-senior"]
         );
         let clash = [loaded("cv", Some("a/b")), loaded("cv", Some("a-b"))];
-        assert!(
-            artifact_stems(None, &clash)
-                .unwrap_err()
-                .to_string()
-                .contains("variants `a/b` and `a-b` would both write `cv-a-b`")
+        let error = stems("{file}", &clash, &[]).unwrap_err().to_string();
+        assert_eq!(
+            error,
+            "variants `a/b` and `a-b` would both write `cv-a-b`; rename one of the variant folders (the name comes from `--naming`)"
         );
+    }
+
+    #[test]
+    fn artifact_names_follow_the_pattern_and_add_tags() {
+        let cvs = [loaded("cv", None), loaded("cv", Some("vi/backend"))];
+        let tags = ["go".to_owned()];
+        assert_eq!(
+            stems("{name|slug}_{variant}_{tags}_{date:%Y}", &cvs, &tags).unwrap(),
+            ["ada-lovelace_go_1970", "ada-lovelace_vi-backend_go_1970"]
+        );
+        assert_eq!(
+            stems("{initials}", &cvs, &tags).unwrap(),
+            ["AL-go", "AL-vi-backend-go"]
+        );
+    }
+
+    #[test]
+    fn names_that_differ_only_in_case_clash() {
+        let cvs = [loaded("cv", Some("Backend")), loaded("cv", Some("backend"))];
+        let error = stems("{variant}", &cvs, &[]).unwrap_err().to_string();
+        assert!(
+            error.contains("`Backend` and `backend` would both write `backend`"),
+            "{error}"
+        );
+        let error = stems("{variant}", &[loaded("cv", None)], &[])
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.starts_with(
+                "cannot name the main CV with `--naming`: the file name pattern gives an empty name"
+            ),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn the_build_time_prefers_the_document_date_then_source_date_epoch() {
+        let settings = cac_render::Settings {
+            document_date: Some("2026-01-02".to_owned()),
+            ..Default::default()
+        };
+        let started = chrono::NaiveDateTime::default();
+        assert_eq!(
+            build_time(&settings, Some(started)).unwrap().to_string(),
+            "2026-01-02 00:00:00"
+        );
+        // SOURCE_DATE_EPOCH is read by the integration tests, which set it
+        // per process; here, without it or a document date, `started` wins.
+        if std::env::var_os("SOURCE_DATE_EPOCH").is_none() {
+            assert_eq!(
+                build_time(&cac_render::Settings::default(), Some(started)).unwrap(),
+                started
+            );
+        }
     }
 }

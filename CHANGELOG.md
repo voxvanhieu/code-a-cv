@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.0]
+
+Released on 2026-12-20.
+
 ### CV projects
 
 - Settings move to `.cac/settings.json`. Every command finds the project by walking up to the nearest folder with `.cac/settings.json`, so `cac build` works from any sub-folder. A `settings.json` beside the CV stops the command with a message saying where to move it; there is no migration command.
@@ -18,12 +22,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `cac theme use NAME` switches the project to a theme after checking it can be found, keeping the other settings. `theme install --local` now installs into the project root's `.cac/themes` from any sub-folder.
 - CV folders: a section can live in its own file named for its id (`experience.md`), placed with a `{{experience}}` line in the main CV or appended after its sections. A sub-folder is a variant that replaces, adds, or (with `drop`, `order` and `tags` in its front matter) removes and reorders sections, and changes the header through its own `cv.md`, whose front matter keys replace the main CV's fields (an empty value removes one); variants nest. `cac build backend` builds one, `cac build --all` builds the CV and every variant (`dist/cv-backend.pdf`), `cac check backend` checks one, and `cac variants` lists them. A CV's or variant's `locale:` front matter sets how its dates read and its page language, overriding `style.locale` in the settings, so a `vi/` variant prints `Nay` while the main CV prints `Present`. Errors name the file and line they come from.
 - `cac split [SECTION]...` moves sections written in the CV into their own files and leaves `{{id}}` lines in their place, checking the CV reads the same afterwards.
+- `cac convert` reads a Markdown CV the way `build` and `check` do, joining its section files, and takes a variant folder (`cac convert backend -f json`). Before, a split CV converted to its `{{id}}` lines as summary text with no sections.
 - `cac dev` builds, then rebuilds whenever a project file changes, with the same options as `cac build`.
 - `--format` always names the output format and `--input-format` the CV's source format: `cac new --format` becomes `--input-format`, and `cac convert --to` becomes `-f/--format`. The old spellings are gone, and so is `-v` for the version (use `-V`). `cac dev --help` no longer offers `-o -`, which it refuses.
 - `cac check` names the file and line each warning is about (`warning[CAC204] cv.md:17: add at least one concise highlight`), including the section or variant file the part came from, instead of a path like `sections[1].entries[0]`; JSON, YAML and TOML CVs name the file and that path. `cac theme test` reads `cv.md` when the settings name no `root`, and outside a theme project it says to run `cac theme init NAME`.
 - `docs/reference/cli.md` lists every command and option as its `--help` prints it; a test keeps it in step with the binary.
 - `cac doctor` checks the settings, the CV, every variant and the theme, printing `ok`, `warn` or `fail` for each with what to do.
 - `cac get KEY` and `cac set KEY VALUE` (or `--unset`) read and change `.cac/settings.json` by dotted key, checking the settings before writing them.
+- `naming` in the settings is now a file name pattern for built CVs, and `cac build --naming PATTERN` (also on `cac dev`) sets one for a single build. Text mixes with `{name}`, `{first}`, `{last}`, `{initials}`, `{file}`, `{variant}`, `{variant_leaf}`, `{tags}`, `{theme}`, `{locale}` and `{date:FORMAT}` (strftime), each with filters such as `{name|slug}`, `|ascii` (Vietnamese and other accented names to plain letters), `|upper` or `|pascal`. The variant and `--tags` are appended when the pattern leaves them out, characters Windows forbids become `-`, two CVs that would share a name stop the build before anything is written, and `{date}` reads `document_date`, then `SOURCE_DATE_EPOCH`, then the clock, once per build. A plain name such as `Ada_Lovelace` works as before, and without `naming` files keep the CV file's name. `cac check`, `cac doctor` and `cac set` report a bad pattern with the tokens or filters that would work, and settings errors now name `.cac/settings.json`. See [Name the built files](docs/authoring/building.md#name-the-built-files).
 
 - Build and smoke-test the Apple Silicon CI jobs on macOS 15 because the macOS 14 hosted runners were retired.
 - Drop macOS Intel support; releases and CI now target Apple Silicon (`aarch64-apple-darwin`) only. Existing Intel Mac installs keep working through already-published 0.3.0 artifacts.
@@ -34,7 +40,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Markdown
 
 - Rebuild the Markdown parser on the CommonMark AST: meaning now depends only on block structure, so a file reformatted by Prettier or markdownlint builds to the same CV. Field blocks (`Email:`, `Organization:`, dates) are recognized by content rather than by adjacency to a heading, blank lines between them carry no meaning, unknown `Key:` values become open fields instead of errors, YAML front matter is accepted for `locale`, `packs`, and profile fields, heading sugar (`### Role, Organization`) fills the subtitle per field with no per-entry mode, and prose that merely starts with a number is never mistaken for a date. `Summary:` and `Contact:` join `Email`/`Phone`/`Location`/`Website` as profile fields. Checked Markdown conversion now carries open profile and entry fields.
-- Add `cac fmt --style explicit|compact|preserve` for the two FieldMark spellings: `explicit` spells every field, `compact` uses heading and date sugar, both omit a section kind, slug id or entry kind the heading already implies, and `preserve` (the default) keeps whatever the source used. Formatted output is formatter-stable: a blank line after every heading, directives (`cac:summary`, `cac:entry`) emitted only when a plain paragraph would be misread, and all five Markdown examples pass `prettier --check` after formatting.
+- Add `cac fmt --style explicit|compact|preserve` for the two FieldMark spellings: `explicit` spells every field, `compact` uses heading and date sugar, both omit a section kind, slug id or entry kind the heading already implies, and `preserve` (the default) keeps whatever the source used. Formatted output is formatter-stable: a blank line after every heading, directives (`cac:summary`, `cac:entry`) emitted only when a plain paragraph would be misread, and the Markdown examples pass `prettier --check` after formatting.
 - Add the FieldMark grammar spec (`docs/authoring/markdown.md`) and a 14-fixture baseline corpus recording what the 0.3.0 parser produced, so every grammar change is a visible diff.
 - Add `cac fmt --style` support in the convert path and the writer payload spellings for the extension kinds (`Proficiency:`, `Role:`, `Email:`, `Phone:`, `Note:`, `Score:`).
 
@@ -63,6 +69,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Add the core model extension fields from the C1 contract: `photo`, `headline`, and structured `address` on the profile, `score` on education entries, `language` and `reference` entry kinds with typed payloads, and an ordered open `fields` map on every entry and the profile. Documents carrying these keys now parse instead of failing with unknown-field errors.
 - Add `language` and `reference` entry kinds with Markdown spellings (`Proficiency: C1`, reference contact lines), education `Score:` support, and JSON Resume import/export for photo, headline, languages, references, and education scores — a JSON Resume sample with all seven extensions round-trips losslessly.
+- JSON Resume `basics.profiles` import as header contacts (`Contact: [GitHub](https://github.com/ada)`), labeled with the network; a profile with no URL keeps its username in the label. Contacts export back as profiles, so a CV with `Contact:` lines exports to JSON Resume. Before, `cac new --from` refused nearly every real JSON Resume with "unknown field `profiles`".
 - Add field packs: a `fields.toml` declares open-field keys with labels, value kinds, and requiredness; `cac check --pack` validates open-field values — mistyped values and missing required fields are errors, undeclared keys are advisories. Native formats keep unknown fields end to end.
 - Add the Q2 property sweep: a seeded generator composes 250 documents across all eight entry kinds and verifies JSON/YAML/TOML round trips and both Markdown spellings parse to one model — 1,000+ conversions per run.
 - Add the Gate 1/2 verification suites: parse→checked-write→parse identity over every fixture and the shared corpus in all four native formats, and the full corpus rendered through every built-in family.
@@ -72,17 +79,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Add `cac build --tags` for job-specific variants: sections and entries carry `Tags:` field lines (or `<!-- tags: ... -->` comments when a tag contains a comma), a build keeps the shared content plus everything tagged with any of the requested tags — profile data always stays — and names the artifact after the variant (`Ada_Lovelace_JobSpecific-backend_leadership.pdf` for `--tags backend,leadership`); `--only-tagged` keeps only explicitly tagged content, and a tag set that matches nothing fails with a diagnostic instead of writing a coincidental artifact.
 - Fix `file://` theme registry URLs on Windows: drive-letter paths and percent-escaped directory names now resolve, and the full workspace test suite runs in CI on Windows.
 - Add overflow detection from frame inspection: pages whose content extends beyond the page edge print a warning naming the page.
-- Enforce the formatter fixed point in CI: a job formats the five Markdown examples with `cac fmt`, then asserts Prettier and markdownlint are no-ops over them.
+- Enforce the formatter fixed point in CI: a job formats the Markdown examples with `cac fmt`, then asserts Prettier and markdownlint are no-ops over them.
+- Every folder in `docs/examples/` is a project that a test checks and builds: `content-checking` shows `cac check` warnings and `--strict`, and `local-theme` builds before a theme is installed.
 - Document every public type, function and constant in the library crates, and give each `unwrap` outside tests a message that names what makes it safe. The style and theme schemas now describe their enum values.
 - Add the ten-minute first-theme tutorial (`docs/authoring/your-first-theme.md`) and the ordered improvement roadmap (`docs/development/improvement-roadmap.md`).
+- Test that every `cac` command in `README.md` and `docs/authoring/` runs as shown, against a sample project with the repository's themes. This found that the getting-started page still used the removed `cac new --format`; it now shows `--input-format`.
 
 ### Command line
 
-- Print the version with `-V` (and `--version`), the usual short flag; `-v` keeps working as a hidden alias for this release.
+- Print the version with `-V` (and `--version`), the usual short flag.
 - `cac build -o -` writes a single format to standard output (`--format html` or `--format pdf`) with status lines on stderr, instead of creating a folder named `-`.
-- `cac check` prints diagnostics on stderr as `warning[CAC301] path: message`, leaving only `PASS` or `FAIL` on stdout, and no longer adds a second `error: CV checks failed` line.
+- `cac check` prints diagnostics on stderr as `warning[CAC301] file:line: message`, leaving only `PASS` or `FAIL` on stdout, and no longer adds a second `error: CV checks failed` line.
+- `cac check` warns when an open field looks like a field the entry or profile supports, with the line and a suggestion: `Company:`, `Organisation:` or `Organzation:` on a job gets a `CAC205` warning ending "did you mean `Organization:`?", and `Websit:` or `Tel:` in the header get `CAC102`. `--strict` fails on them. Open fields that look like nothing cac knows, and sections with a theme's own component, stay quiet.
+- A section that uses `custom` because its heading names no component, like `## Work Experience`, is named when its entries carry a field `custom` lacks: the parse error says "which section `Work Experience` uses; name the component its entries need on the heading, like `## Work Experience {.experience}`", and a lone `Organization:` line that became text gets a `CAC105` warning from `cac check` saying the same. The component is chosen from the field, not the title.
 - `cac theme init --no-input` never prompts and names the missing arguments instead, for scripts and CI.
 - A missing theme names the folders that were searched and suggests `cac theme list` or `cac theme install <name>`; `theme remove` names the folder it checked.
+- `cac theme search` marks a theme that needs a newer cac (`leaves (needs cac 0.4.0): …`) and notes on stderr that it won't install; `cac theme info` prints `REQUIRES cac 0.4.0 or newer`, and `theme install` of such a theme says to update cac or pick an unmarked theme.
 
 ## [0.3.0]
 

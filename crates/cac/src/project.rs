@@ -36,7 +36,11 @@ impl Project {
         reject_legacy_settings(start)?;
         match find_root(start)? {
             Some(root) => {
-                let settings_path = root.join(SETTINGS);
+                let settings_path = if root == Path::new(".") {
+                    PathBuf::from(SETTINGS)
+                } else {
+                    root.join(SETTINGS)
+                };
                 let settings = cac_render::Settings::from_path(&settings_path)?;
                 Ok(Self {
                     root,
